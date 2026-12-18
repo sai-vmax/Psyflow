@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/sai-vmax/Psyflow/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/sai-vmax/Psyflow?label=release&color=2563eb"></a>
+  <a href="https://github.com/sai-vmax/Psyflow/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/sai-vmax/Psyflow?label=release&color=brightgreen"></a>
   <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-blue"></a>
 </p>
 
