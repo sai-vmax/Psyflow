@@ -56,6 +56,7 @@ enum Probe {
                 print("(LLM not installed — prompt stage skipped)"); exit(1)
             }
             out = awaitSync { await llm.process(out, mode: effective, context: nil, hint: hint) }
+            llm.server.shutdown()   // don't leave a server running after the tool exits
             print("LLM     : \(visible(out))")
         }
 

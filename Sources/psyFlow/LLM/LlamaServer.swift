@@ -128,7 +128,8 @@ final class LlamaServer {
     /// can't leave an orphan holding memory and the port.
     func shutdown() {
         let child = process
-        let pid = managedPID ?? child?.processIdentifier
+        var pid = managedPID ?? child?.processIdentifier
+        if pid == getpid() { pid = nil }   // never signal ourselves
         process = nil; managedPID = nil
         child?.terminate()
         if let pid, pid > 0 {
@@ -148,16 +149,18 @@ final class LlamaServer {
         }
     }
 
-    /// PID listening on a TCP port, via lsof.
+    /// PID of the server listening on a TCP port, via lsof. Only the listener counts: a plain
+    /// `-i tcp:PORT` also lists clients, including this app while it has a connection open.
     private static func pidOnPort(_ port: Int) -> pid_t? {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/sbin/lsof")
-        p.arguments = ["-ti", "tcp:\(port)"]
+        p.arguments = ["-ti", "tcp:\(port)", "-sTCP:LISTEN"]
         let pipe = Pipe(); p.standardOutput = pipe; p.standardError = FileHandle.nullDevice
         guard (try? p.run()) != nil else { return nil }
         p.waitUntilExit()
         let out = String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
-        return out.split(separator: "\n").first.flatMap { pid_t($0.trimmingCharacters(in: .whitespaces)) }
+        return out.split(separator: "\n").compactMap { pid_t($0.trimmingCharacters(in: .whitespaces)) }
+            .first { $0 != getpid() }
     }
 
     // MARK: - Discovery

@@ -77,6 +77,7 @@ enum ABTest {
             print("[\(i + 1)/\(n)] \(pick.mode.key) \(pick.audio.lastPathComponent)")
         }
         try? out.close()
+        llm?.server.shutdown()   // don't leave a server running after the tool exits
         print("wrote \(outPath)")
         exit(0)
     }
@@ -125,6 +126,7 @@ enum ABTest {
             }
             print("\((path as NSString).lastPathComponent)\t\(line)")
         }
+        llm?.server.shutdown()   // don't leave a server running after the tool exits
         exit(0)
     }
 
