@@ -3,6 +3,11 @@
 Each release has a `## [X.Y.Z]` section. The release workflow copies the section for the tagged
 version into the GitHub release and the in-app update window, so write it for users.
 
+## [1.0.2]
+
+- Fixed Psyflow quitting by itself a few minutes after dictating, which could
+  happen after a previous session ended unexpectedly.
+
 ## [1.0.1]
 
 - Activity shows a Total saved figure next to cloud and subscription cost avoided.
