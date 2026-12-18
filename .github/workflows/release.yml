@@ -9,6 +9,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write      # build provenance
+  attestations: write  # build provenance
 
 jobs:
   release:
@@ -18,7 +20,7 @@ jobs:
       GH_REPO: ${{ github.repository }}
       TAG: ${{ github.ref_name }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Check version
         env:
@@ -90,6 +92,13 @@ jobs:
           mkdir -p dist
           # ditto keeps the framework symlinks and signatures intact; plain zip does not.
           ditto -c -k --sequesterRsrc --keepParent build/Psyflow.app "dist/Psyflow-$VERSION.zip"
+
+      # Signed record that this zip was built from this commit by GitHub Actions.
+      # Check a download with: gh attestation verify Psyflow-X.Y.Z.zip -R sai-vmax/Psyflow
+      - name: Build provenance
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        with:
+          subject-path: dist/Psyflow-*.zip
 
       - name: Release notes
         run: |

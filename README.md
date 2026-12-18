@@ -2,6 +2,12 @@
   <img src="design/banner.png" alt="Psyflow: dictation should be free. On-device speech-to-text for Macs with Apple silicon. No subscription, no word limits, no upsell." width="100%">
 </p>
 
+<p align="center">
+  <a href="https://github.com/sai-vmax/Psyflow/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/sai-vmax/Psyflow/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://scorecard.dev/viewer/?uri=github.com/sai-vmax/Psyflow"><img alt="OpenSSF Scorecard" src="https://api.scorecard.dev/projects/github.com/sai-vmax/Psyflow/badge"></a>
+  <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-blue"></a>
+</p>
+
 # Psyflow
 
 **Dictation should be free.**
@@ -332,17 +338,16 @@ process.
 
 ## Contributing
 
-Issues are welcome: bug reports, questions and ideas. For pull requests, keep to
-what Psyflow is: everything on-device, nothing that needs a server or an account,
-and no feature behind a paywall. Open an issue before starting anything large, and
-run `swift test` before you send a pull request. Contributions are accepted under
-the project's license.
-
-Please report security problems privately, as described in
-[SECURITY.md](SECURITY.md).
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for how
+to report bugs, propose changes and send a pull request, and
+[SECURITY.md](SECURITY.md) for reporting security problems privately.
 
 ## License
 
-Psyflow is free software, licensed under the
+Psyflow's code is free software, licensed under the
 [GNU General Public License v3.0](LICENSE). The models it downloads have their own
 licenses, listed under [Models](#models).
+
+The Psyflow name, logo, icon and other brand assets are not covered by that license.
+Forks are welcome; please give yours a different name and icon so people can tell it
+apart from Psyflow.
