@@ -682,11 +682,25 @@ function trimScorecard(r) {
 async function scorecard(env) {
   let report = null;
   try {
-    const res = await fetch(SCORECARD_URL, { headers: { 'user-agent': 'Psyflow' }, signal: AbortSignal.timeout(4000) });
+    // A one-off Origin skips the copies Scorecard's CDN keeps per origin, some of which go stale.
+    const res = await fetch(SCORECARD_URL, {
+      headers: { 'user-agent': 'Psyflow', origin: `https://${crypto.randomUUID()}.psyflow.invalid` },
+      signal: AbortSignal.timeout(4000),
+    });
     if (res.ok) report = trimScorecard(await res.json());
   } catch {
     // Fall back to the stored report below.
   }
+  const row = await env.DB.prepare(`SELECT value FROM meta WHERE key = 'scorecard'`).first();
+  let stored = null;
+  try {
+    const v = row ? JSON.parse(row.value) : null;
+    stored = typeof v === 'number' ? { ok: true, score: v, checks: [] } : v; // older rows held just the score
+  } catch {
+    stored = null;
+  }
+  // Never step back to an older scan if a stale copy slips through.
+  if (report && stored?.date && report.date && report.date < stored.date) report = null;
   if (report) {
     await env.DB.prepare(
       `INSERT INTO meta (key, value, updated_at) VALUES ('scorecard', ?1, ?2)
@@ -695,14 +709,7 @@ async function scorecard(env) {
     ).bind(JSON.stringify(report), Date.now()).run();
     return report;
   }
-  const row = await env.DB.prepare(`SELECT value FROM meta WHERE key = 'scorecard'`).first();
-  if (!row) return null;
-  try {
-    const stored = JSON.parse(row.value);
-    return typeof stored === 'number' ? { ok: true, score: stored, checks: [] } : stored; // older rows held just the score
-  } catch {
-    return null;
-  }
+  return stored;
 }
 
 // Plumbing

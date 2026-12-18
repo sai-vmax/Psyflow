@@ -274,7 +274,7 @@ await test('name candidates are valid and fit', () => {
 });
 
 await test('scorecard badge text and color', () => {
-  assert.deepEqual(scorecardBadge(7.1), { schemaVersion: 1, label: 'openssf scorecard', message: '7.1', color: 'green', cacheSeconds: 3600 });
+  assert.deepEqual(scorecardBadge(7.1), { schemaVersion: 1, label: 'openssf scorecard', message: '7.1', color: 'green', cacheSeconds: 900 });
   assert.equal(scorecardBadge(10).message, '10.0');
   assert.equal(scorecardBadge(5).color, 'yellowgreen');
   assert.equal(scorecardBadge(3.8).color, 'orange');
@@ -774,8 +774,8 @@ if (sqlite) {
       assert.equal(res.status, 200);
       return res.json();
     };
-    const api = (score) => async () => new Response(JSON.stringify({
-      date: '2026-12-18T12:00:00Z', score, repo: { commit: 'abc1234' },
+    const api = (score, date = '2026-12-18T12:00:00Z') => async () => new Response(JSON.stringify({
+      date, score, repo: { commit: 'abc1234' },
       checks: [{ name: 'License', score: 10, reason: 'license file detected', details: ['x'], documentation: { url: 'https://example.test/doc' } }],
     }), { status: 200 });
     try {
@@ -791,7 +791,9 @@ if (sqlite) {
       assert.equal(r.checks[0].details, undefined);                              // trimmed
       globalThis.fetch = async () => { throw new Error('network'); };
       assert.equal((await get('/v1/scorecard')).score, 7.1);
-      globalThis.fetch = api(7.6);
+      globalThis.fetch = api(7.6, '2026-12-18T13:00:00Z');
+      assert.equal((await get('/v1/badge/scorecard')).message, '7.6');
+      globalThis.fetch = api(7.1, '2026-12-18T12:00:00Z');                       // a stale copy of the older scan
       assert.equal((await get('/v1/badge/scorecard')).message, '7.6');
       env.DB.raw.prepare(`UPDATE meta SET value = '6.5' WHERE key = 'scorecard'`).run(); // a row from before reports were kept
       globalThis.fetch = async () => new Response('', { status: 404 });
