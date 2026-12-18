@@ -178,6 +178,32 @@ On first launch Psyflow walks you through the permissions and downloads its
 models. Dictation works as soon as the speech model is ready; the AI cleanup
 model is optional.
 
+### Set up with an AI agent
+
+If you use an AI coding agent that can run commands on your Mac, paste this into it.
+It downloads Psyflow, checks the download was built from this repository, and leaves
+the macOS permission clicks to you.
+
+```text
+Install Psyflow (https://github.com/sai-vmax/Psyflow) on this Mac for me.
+
+1. Check this Mac has Apple silicon and macOS 14 or later. If not, stop and tell me.
+2. Download the Psyflow-<version>.zip file from the latest release:
+   https://github.com/sai-vmax/Psyflow/releases/latest
+3. If the GitHub CLI (gh) is installed, check the download was built by Psyflow's
+   release workflow: gh attestation verify Psyflow-<version>.zip -R sai-vmax/Psyflow
+   If the check fails, stop and tell me.
+4. Unzip it and move Psyflow.app to /Applications. Ask me before replacing an existing copy.
+5. Open it: open /Applications/Psyflow.app
+6. Psyflow isn't notarized, so macOS blocks the first launch. Don't bypass Gatekeeper or
+   remove the quarantine flag. Tell me to open System Settings > Privacy & Security and
+   click Open Anyway (on macOS 14: right-click Psyflow in Applications and choose Open).
+7. Then tell me to follow Psyflow's setup: allow Microphone and Accessibility, and let it
+   download its models.
+
+Don't change anything else on this Mac.
+```
+
 ## How it works
 
 1. **You hold the shortcut and speak.** Psyflow records from your microphone

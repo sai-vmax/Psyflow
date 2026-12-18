@@ -42,6 +42,19 @@
   .card h2 { font-size: 16px; margin: 0 0 6px; letter-spacing: -0.01em; }
   .card p { margin: 0; color: var(--soft); font-size: 15px; }
 
+  .agent { margin-top: 56px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 22px 24px; }
+  .agent .bar { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+  .agent h2 { font-size: 18px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .agent p { margin: 0; color: var(--soft); font-size: 15px; }
+  .agent pre { margin: 0; background: #0d0d0f; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px;
+               font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--soft);
+               white-space: pre-wrap; overflow-wrap: anywhere; }
+  button.copy { display: inline-flex; align-items: center; gap: 8px; flex: none; padding: 9px 16px; border-radius: 9px;
+                font: 600 14px -apple-system, BlinkMacSystemFont, system-ui, sans-serif; color: var(--text);
+                background: var(--accent); border: 1px solid var(--accent); cursor: pointer; }
+  button.copy:hover { background: #1d4fd8; }
+  button.copy svg { width: 15px; height: 15px; }
+
   footer { margin-top: 72px; padding: 28px 0 40px; border-top: 1px solid var(--line);
            text-align: center; color: var(--muted); font-size: 14px; }
   footer nav { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px 22px; margin-bottom: 10px; }
@@ -50,6 +63,7 @@
   footer p { margin: 0; }
 
   @media (max-width: 760px) {
+    .agent .bar { flex-direction: column; }
     .features { grid-template-columns: 1fr; }
     .hero { padding-top: 40px; }
   }
@@ -99,6 +113,34 @@
     </div>
   </section>
 
+  <section class="agent" aria-labelledby="agent-title">
+    <div class="bar">
+      <div>
+        <h2 id="agent-title">Set up with your AI agent</h2>
+        <p>Using an AI coding agent that can run commands on your Mac? Paste this in. It installs Psyflow,
+          checks the download was built from this repository, and leaves the macOS permission clicks to you.</p>
+      </div>
+      <button class="copy" id="copy" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg><span>Copy</span></button>
+    </div>
+    <pre id="prompt">Install Psyflow (https://github.com/sai-vmax/Psyflow) on this Mac for me.
+
+1. Check this Mac has Apple silicon and macOS 14 or later. If not, stop and tell me.
+2. Download the Psyflow-&lt;version&gt;.zip file from the latest release:
+   https://github.com/sai-vmax/Psyflow/releases/latest
+3. If the GitHub CLI (gh) is installed, check the download was built by Psyflow&#x27;s
+   release workflow: gh attestation verify Psyflow-&lt;version&gt;.zip -R sai-vmax/Psyflow
+   If the check fails, stop and tell me.
+4. Unzip it and move Psyflow.app to /Applications. Ask me before replacing an existing copy.
+5. Open it: open /Applications/Psyflow.app
+6. Psyflow isn&#x27;t notarized, so macOS blocks the first launch. Don&#x27;t bypass Gatekeeper or
+   remove the quarantine flag. Tell me to open System Settings &gt; Privacy &amp; Security and
+   click Open Anyway (on macOS 14: right-click Psyflow in Applications and choose Open).
+7. Then tell me to follow Psyflow&#x27;s setup: allow Microphone and Accessibility, and let it
+   download its models.
+
+Don&#x27;t change anything else on this Mac.</pre>
+  </section>
+
   <footer>
     <nav>
       <a href="https://github.com/sai-vmax/Psyflow/releases">Releases</a>
@@ -108,5 +150,17 @@
     <p>© 2026 Sai Veeravalli · Free software under the GPL-3.0</p>
   </footer>
 </main>
+<script>
+  document.getElementById('copy').addEventListener('click', async (e) => {
+    const label = e.currentTarget.querySelector('span');
+    try {
+      await navigator.clipboard.writeText(document.getElementById('prompt').textContent);
+      label.textContent = 'Copied';
+    } catch {
+      label.textContent = 'Select and copy';
+    }
+    setTimeout(() => { label.textContent = 'Copy'; }, 2000);
+  });
+</script>
 </body>
 </html>
