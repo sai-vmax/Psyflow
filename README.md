@@ -225,10 +225,10 @@ size first.
 | Part | Model | Size | License |
 | --- | --- | --- | --- |
 | Speech | [Cohere Transcribe 2.0 Nano](https://huggingface.co/FluidInference/cohere-transcribe-2.0-nano-coreml), via [FluidAudio](https://github.com/FluidInference/FluidAudio) | ~0.5 GB | Apache 2.0 |
-| AI cleanup, Light (8 GB Macs) | Qwen2.5 3B Instruct, Q4_K_M | ~2 GB | [Qwen Research](https://huggingface.co/Qwen/Qwen2.5-3B-Instruct) (non-commercial) |
-| AI cleanup, Standard (16 GB+) | Qwen2.5 7B Instruct, Q4_K_M | ~4.7 GB | Apache 2.0 |
-| AI cleanup, Heavy (32 GB+) | Qwen2.5 14B Instruct, Q4_K_M | ~9 GB | Apache 2.0 |
-| AI cleanup, Max (64 GB+) | Qwen2.5 32B Instruct, Q4_K_M | ~20 GB | Apache 2.0 |
+| AI cleanup, Light (8 GB Macs) | [Qwen2.5 3B Instruct](https://huggingface.co/Qwen/Qwen2.5-3B-Instruct), Q4_K_M | ~2 GB | Qwen Research (non-commercial) |
+| AI cleanup, Standard (16 GB+) | [Qwen2.5 7B Instruct](https://huggingface.co/Qwen/Qwen2.5-7B-Instruct), Q4_K_M | ~4.7 GB | Apache 2.0 |
+| AI cleanup, Heavy (32 GB+) | [Qwen2.5 14B Instruct](https://huggingface.co/Qwen/Qwen2.5-14B-Instruct), Q4_K_M | ~9 GB | Apache 2.0 |
+| AI cleanup, Max (64 GB+) | [Qwen2.5 32B Instruct](https://huggingface.co/Qwen/Qwen2.5-32B-Instruct), Q4_K_M | ~20 GB | Apache 2.0 |
 
 Psyflow picks the AI cleanup size for your Mac and tells you what it picked; you
 can choose another in Settings. The cleanup model runs with
