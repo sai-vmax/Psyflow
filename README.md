@@ -4,7 +4,6 @@
 
 <p align="center">
   <a href="https://github.com/sai-vmax/Psyflow/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/sai-vmax/Psyflow/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="https://scorecard.dev/viewer/?uri=github.com/sai-vmax/Psyflow"><img alt="OpenSSF Scorecard" src="https://api.scorecard.dev/projects/github.com/sai-vmax/Psyflow/badge"></a>
   <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-blue"></a>
 </p>
 

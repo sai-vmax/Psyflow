@@ -3,7 +3,9 @@ name: CI
 on:
   push:
     branches: [main]
+    paths-ignore: ["**.md", "docs/**", "design/**"]
   pull_request:
+    paths-ignore: ["**.md", "docs/**", "design/**"]
 
 permissions:
   contents: read
