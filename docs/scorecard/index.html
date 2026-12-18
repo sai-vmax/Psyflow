@@ -105,9 +105,9 @@
       <div class="meta">
         <p><b>OpenSSF Scorecard</b></p>
         <p id="scanned"></p>
+        <p id="source"></p>
       </div>
       <div class="links">
-        <a href="https://scorecard.dev/viewer/?uri=github.com/sai-vmax/Psyflow">Official report</a>
         <a href="https://github.com/sai-vmax/Psyflow/actions/workflows/scorecard.yml">Scan history</a>
       </div>
     </div>
@@ -137,16 +137,40 @@
   const color = (s) => (s >= 7 ? 'var(--good)' : s >= 4 ? 'var(--mid)' : 'var(--low)');
   const safeUrl = (u) => (/^https:\/\//.test(u || '') ? u : null);
 
+  async function official() {
+    try {
+      const res = await fetch('https://api.scorecard.dev/projects/github.com/sai-vmax/Psyflow',
+        { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(5000) });
+      if (!res.ok) return null;
+      const d = await res.json();
+      if (typeof d.score !== 'number' || !Array.isArray(d.checks)) return null;
+      return {
+        ok: true, score: d.score, date: d.date, commit: d.repo && d.repo.commit,
+        checks: d.checks.map((c) => ({ name: String(c.name), score: typeof c.score === 'number' ? c.score : -1,
+          reason: String(c.reason || ''), url: c.documentation && c.documentation.url })),
+      };
+    } catch {
+      return null;
+    }
+  }
+
   async function load() {
     try {
-      const res = await fetch('https://api.psyflow.workers.dev/v1/scorecard', { credentials: 'omit', referrerPolicy: 'no-referrer' });
-      if (!res.ok) throw new Error(String(res.status));
-      const r = await res.json();
-      if (!r.ok || typeof r.score !== 'number') throw new Error('no report');
+      // Straight from OpenSSF when it answers; otherwise the copy our server kept from its last good answer.
+      let r = await official();
+      let source = 'Live from OpenSSF Scorecard';
+      if (!r) {
+        const res = await fetch('https://api.psyflow.workers.dev/v1/scorecard', { credentials: 'omit', referrerPolicy: 'no-referrer' });
+        if (!res.ok) throw new Error(String(res.status));
+        r = await res.json();
+        source = 'From OpenSSF Scorecard';
+      }
+      if (!r || !r.ok || typeof r.score !== 'number') throw new Error('no report');
 
       $('score').append(document.createTextNode(r.score.toFixed(1)), el('small', '', ' / 10'));
       const when = r.date ? new Date(r.date).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '';
       $('scanned').textContent = [when && `Last scanned ${when}`, r.commit && `commit ${r.commit.slice(0, 7)}`].filter(Boolean).join(' · ');
+      $('source').textContent = source;
 
       const checks = [...(r.checks || [])].sort((a, b) => (b.score - a.score) || a.name.localeCompare(b.name));
       const box = $('checks');
@@ -182,7 +206,7 @@
       $('note').hidden = true;
       $('report').hidden = false;
     } catch {
-      $('note').textContent = "Couldn't load the results right now. See the official report on scorecard.dev.";
+      $('note').textContent = "Couldn't load the results right now. Please try again in a minute.";
     }
   }
   load();
