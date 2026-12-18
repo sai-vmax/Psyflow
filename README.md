@@ -363,7 +363,7 @@ The license texts of the code compiled into Psyflow ship inside the app, in
 
 ## License
 
-Copyright (C) 2026 Sai Veeravalli
+Copyright © 2026 Sai Veeravalli
 
 Psyflow's code is free software, licensed under the
 [GNU General Public License v3.0](LICENSE). The models it downloads have their own
