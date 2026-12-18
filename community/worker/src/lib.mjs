@@ -300,3 +300,11 @@ export function nameCandidates(name, count = 20) {
 function fail(error) {
   return { ok: false, error };
 }
+
+// Shields.io endpoint JSON for the README's OpenSSF Scorecard badge.
+export function scorecardBadge(score) {
+  const ok = typeof score === 'number' && Number.isFinite(score) && score >= 0 && score <= 10;
+  if (!ok) return { schemaVersion: 1, label: 'openssf scorecard', message: 'see report', color: 'blue', cacheSeconds: 3600 };
+  const color = score >= 7 ? 'green' : score >= 5 ? 'yellowgreen' : score >= 3 ? 'orange' : 'red';
+  return { schemaVersion: 1, label: 'openssf scorecard', message: score.toFixed(1), color, cacheSeconds: 3600 };
+}

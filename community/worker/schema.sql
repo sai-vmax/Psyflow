@@ -96,3 +96,10 @@ CREATE TABLE IF NOT EXISTS usage_paid_months (
   month    TEXT NOT NULL,                     -- YYYY-MM
   PRIMARY KEY (usage_id, month)
 );
+
+-- Small key/value store. Holds the last OpenSSF Scorecard score for the README badge.
+CREATE TABLE IF NOT EXISTS meta (
+  key        TEXT PRIMARY KEY,
+  value      TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+);

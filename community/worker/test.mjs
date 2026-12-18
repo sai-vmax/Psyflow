@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path';
 import {
   LIMITS, validateReport, validateBoardQuery, validateName, checkNameFormat, nameKey,
   isUUID, parseDay, dayString, topPercent, withRanks, nameCandidates, paidMonths, weekStart,
+  scorecardBadge,
 } from './src/lib.mjs';
 import { validateUsage } from './src/usage-schema.mjs';
 import { summarize } from './src/admin-summary.mjs';
@@ -270,6 +271,15 @@ await test('name candidates are valid and fit', () => {
   const long = nameCandidates('A'.repeat(24), 1)[0].name;
   assert.equal(long.length, 24);
   assert.ok(long.endsWith('-2'));
+});
+
+await test('scorecard badge text and color', () => {
+  assert.deepEqual(scorecardBadge(7.1), { schemaVersion: 1, label: 'openssf scorecard', message: '7.1', color: 'green', cacheSeconds: 3600 });
+  assert.equal(scorecardBadge(10).message, '10.0');
+  assert.equal(scorecardBadge(5).color, 'yellowgreen');
+  assert.equal(scorecardBadge(3.8).color, 'orange');
+  assert.equal(scorecardBadge(1).color, 'red');
+  for (const bad of [null, undefined, NaN, -1, 11, '7']) assert.equal(scorecardBadge(bad).message, 'see report');
 });
 
 // End to end against an in-memory database
@@ -753,6 +763,31 @@ if (sqlite) {
     fresh.exec(readFileSync(join(here, 'schema.sql'), 'utf8'));
     for (const t of ['installs', 'daily']) {
       assert.deepEqual(new Set(cols(t)), new Set(fresh.prepare(`PRAGMA table_info(${t})`).all().map((c) => c.name)), t);
+    }
+  });
+
+  await test('scorecard badge keeps the last good score when Scorecard is down', async () => {
+    const realFetch = globalThis.fetch;
+    const badge = async () => {
+      const w = (await import(`./src/worker.mjs?badge=${Math.random()}`)).default; // skip the per-isolate cache
+      const res = await w.fetch(new Request('https://example.test/v1/badge/scorecard'), env, { waitUntil() {} });
+      assert.equal(res.status, 200);
+      return res.json();
+    };
+    try {
+      globalThis.fetch = async () => new Response('{}', { status: 500 });
+      assert.equal((await badge()).message, 'see report');            // nothing stored yet
+      globalThis.fetch = async () => new Response(JSON.stringify({ score: 7.1 }), { status: 200 });
+      assert.equal((await badge()).message, '7.1');
+      globalThis.fetch = async () => new Response('not found', { status: 404 });
+      assert.equal((await badge()).message, '7.1');                   // outage: last good score
+      globalThis.fetch = async () => { throw new Error('network'); };
+      assert.equal((await badge()).message, '7.1');
+      globalThis.fetch = async () => new Response(JSON.stringify({ score: 7.6 }), { status: 200 });
+      assert.equal((await badge()).message, '7.6');
+      assert.equal(q(`SELECT value FROM meta WHERE key = 'scorecard'`).value, '7.6');
+    } finally {
+      globalThis.fetch = realFetch;
     }
   });
 

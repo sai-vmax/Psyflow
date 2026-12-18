@@ -7,6 +7,7 @@
 import {
   LIMITS, BADGES, validateReport, validateBoardQuery, validateName, nameCandidates,
   isUUID, dayString, todayNumber, topPercent, keepFrom, withRanks, nameKey, weekStart, paidMonths,
+  scorecardBadge,
 } from './lib.mjs';
 import { validateUsage } from './usage-schema.mjs';
 import { summarize } from './admin-summary.mjs';
@@ -64,6 +65,9 @@ async function route(request, env, ctx) {
     case '/v1/admin/moderate':
       if (method !== 'POST') return notAllowed('POST');
       return (await isAdmin(request, env)) ? moderate(request, env) : adminDenied(env);
+    case '/v1/badge/scorecard':
+      if (method !== 'GET') return notAllowed('GET');
+      return cachedGet(`${url.origin}/v1/badge/scorecard`, ctx, () => scorecard(env));
     default:
       return json({ error: 'not found' }, 404);
   }
@@ -648,6 +652,35 @@ async function moderate(request, env) {
   const res = await env.DB.prepare(sql).bind(id).run();
   memo.clear();
   return adminJson({ ok: true, installId: id, changed: res.meta ? res.meta.changes : null }, 200);
+}
+
+// README badge. Serves the last score Scorecard returned, so an outage on their side never
+// shows up as an error on the badge.
+
+const SCORECARD_URL = 'https://api.scorecard.dev/projects/github.com/sai-vmax/Psyflow';
+
+async function scorecard(env) {
+  let score = null;
+  try {
+    const res = await fetch(SCORECARD_URL, { headers: { 'user-agent': 'Psyflow' }, signal: AbortSignal.timeout(4000) });
+    if (res.ok) {
+      const s = (await res.json())?.score;
+      if (typeof s === 'number' && Number.isFinite(s)) score = s;
+    }
+  } catch {
+    // Fall back to the stored score below.
+  }
+  if (score !== null) {
+    await env.DB.prepare(
+      `INSERT INTO meta (key, value, updated_at) VALUES ('scorecard', ?1, ?2)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+       WHERE meta.value <> excluded.value`,
+    ).bind(String(score), Date.now()).run();
+  } else {
+    const row = await env.DB.prepare(`SELECT value FROM meta WHERE key = 'scorecard'`).first();
+    if (row) score = Number(row.value);
+  }
+  return scorecardBadge(score);
 }
 
 // Plumbing
