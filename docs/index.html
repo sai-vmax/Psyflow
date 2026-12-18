@@ -9,48 +9,102 @@
 <meta property="og:description" content="Free, on-device dictation for Macs with Apple silicon. No subscription, no word limits, no upsell.">
 <meta property="og:image" content="https://sai-vmax.github.io/Psyflow/banner.png">
 <style>
-  :root { color-scheme: dark; }
+  :root {
+    color-scheme: dark;
+    --bg: #111113; --panel: #18181b; --line: #2a2a2e; --text: #f4f4f5;
+    --muted: #a1a1aa; --soft: #c9c9d1; --accent: #2563eb;
+  }
   * { box-sizing: border-box; }
-  body { margin: 0; background: #18181b; color: #f4f4f5;
-         font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
-  main { max-width: 960px; margin: 0 auto; padding: 48px 24px 64px; }
-  img.banner { width: 100%; border-radius: 16px; display: block; }
-  h1 { font-size: 40px; letter-spacing: -0.02em; margin: 36px 0 8px; }
-  p.lead { font-size: 19px; color: #c4c4cc; margin: 0 0 28px; max-width: 680px; }
-  .buttons { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 40px; }
-  a.btn { display: inline-block; padding: 11px 20px; border-radius: 10px; text-decoration: none;
-          font-weight: 600; color: #f4f4f5; background: #27272a; border: 1px solid #3f3f46; }
-  a.btn.primary { background: #2563eb; border-color: #2563eb; }
-  a.btn:hover { filter: brightness(1.12); }
-  ul { padding-left: 20px; color: #d4d4d8; }
-  li { margin: 6px 0; }
-  footer { margin-top: 48px; color: #a1a1aa; font-size: 14px; }
-  footer a { color: #a1a1aa; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+         -webkit-font-smoothing: antialiased; }
+  main { max-width: 980px; margin: 0 auto; padding: 40px 24px 0; }
+  img.banner { width: 100%; display: block; border-radius: 18px; border: 1px solid var(--line); }
+
+  .hero { text-align: center; padding: 56px 0 8px; }
+  h1 { font-size: clamp(32px, 5vw, 46px); line-height: 1.1; letter-spacing: -0.025em; margin: 0 0 16px; text-wrap: balance; }
+  p.lead { font-size: 19px; color: var(--soft); margin: 0 auto 32px; max-width: 640px; text-wrap: balance; }
+  .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+  a.btn { display: inline-flex; align-items: center; padding: 12px 22px; border-radius: 10px;
+          text-decoration: none; font-weight: 600; font-size: 15px; color: var(--text);
+          background: var(--panel); border: 1px solid var(--line);
+          transition: background .15s, border-color .15s, transform .15s; }
+  a.btn:hover { background: #222226; border-color: #3a3a40; transform: translateY(-1px); }
+  a.btn.primary { background: var(--accent); border-color: var(--accent); }
+  a.btn.primary:hover { background: #1d4fd8; border-color: #1d4fd8; }
+  p.meta { margin: 18px 0 0; color: var(--muted); font-size: 14px; }
+
+  .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 64px 0 0; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; }
+  .card h2 { font-size: 16px; margin: 0 0 6px; letter-spacing: -0.01em; }
+  .card p { margin: 0; color: var(--soft); font-size: 15px; }
+
+  footer { margin-top: 72px; padding: 28px 0 40px; border-top: 1px solid var(--line);
+           text-align: center; color: var(--muted); font-size: 14px; }
+  footer nav { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px 22px; margin-bottom: 10px; }
+  footer a { color: var(--muted); text-decoration: none; }
+  footer a:hover { color: var(--text); }
+  footer p { margin: 0; }
+
+  @media (max-width: 760px) {
+    .features { grid-template-columns: 1fr; }
+    .hero { padding-top: 40px; }
+  }
 </style>
 </head>
 <body>
 <main>
   <img class="banner" src="banner.png" alt="Psyflow: dictation should be free. No subscription. No word limits. No upsell.">
-  <h1>Free, private dictation for your Mac.</h1>
-  <p class="lead">Psyflow is dictation for Macs with Apple silicon. Hold a key, talk, and clean
-    text appears in any app. Speech recognition and cleanup run on your Mac, so your voice never
-    leaves it. No account, no subscription, no paid tier.</p>
-  <div class="buttons">
-    <a class="btn primary" href="https://github.com/sai-vmax/Psyflow/releases/latest">Download for Mac</a>
-    <a class="btn" href="https://github.com/sai-vmax/Psyflow">View on GitHub</a>
-    <a class="btn" href="leaderboard/">Leaderboard</a>
-  </div>
-  <ul>
-    <li>Removes filler words and handles corrections: “Monday at 6, wait, no, 9:30” becomes “Monday at 9:30 PM”.</li>
-    <li>Writes numbers, money and times the way you'd type them.</li>
-    <li>Modes for email, chat, notes and code that switch by app and learn how you write.</li>
-    <li>Personal dictionary, corrections and snippets, importable from other dictation apps.</li>
-    <li>Works offline after a one-time model download.</li>
-  </ul>
+
+  <section class="hero">
+    <h1>Free, private dictation for your Mac.</h1>
+    <p class="lead">Hold a key, talk, and clean text appears in any app. Speech recognition and
+      cleanup run on your Mac, so your voice never leaves it. No account, no subscription,
+      no paid tier.</p>
+    <div class="buttons">
+      <a class="btn primary" href="https://github.com/sai-vmax/Psyflow/releases/latest">Download for Mac</a>
+      <a class="btn" href="https://github.com/sai-vmax/Psyflow">View on GitHub</a>
+      <a class="btn" href="leaderboard/">Leaderboard</a>
+    </div>
+    <p class="meta">macOS 14 or later · Apple silicon · Free and open source</p>
+  </section>
+
+  <section class="features">
+    <div class="card">
+      <h2>Cleans up as you talk</h2>
+      <p>Drops filler words and handles corrections: “Monday at 6, wait, no, 9:30” becomes “Monday at 9:30 PM”.</p>
+    </div>
+    <div class="card">
+      <h2>Types like you would</h2>
+      <p>Numbers, money and times come out the way you'd type them.</p>
+    </div>
+    <div class="card">
+      <h2>Fits every app</h2>
+      <p>Modes for email, chat, notes and code switch by app and learn how you write.</p>
+    </div>
+    <div class="card">
+      <h2>Knows your words</h2>
+      <p>Personal dictionary, corrections and snippets, importable from other dictation apps.</p>
+    </div>
+    <div class="card">
+      <h2>Private by design</h2>
+      <p>Everything runs on your Mac. What you say is never sent anywhere.</p>
+    </div>
+    <div class="card">
+      <h2>Works offline</h2>
+      <p>After a one-time model download, no internet connection is needed.</p>
+    </div>
+  </section>
+
   <footer>
-    Free and open source under the GPL-3.0 ·
-    <a href="https://github.com/sai-vmax/Psyflow/blob/main/PRIVACY.md">Privacy</a> ·
-    macOS 14 or later, Apple silicon
+    <nav>
+      <a href="https://github.com/sai-vmax/Psyflow">GitHub</a>
+      <a href="https://github.com/sai-vmax/Psyflow/releases">Releases</a>
+      <a href="leaderboard/">Leaderboard</a>
+      <a href="https://github.com/sai-vmax/Psyflow/blob/main/PRIVACY.md">Privacy</a>
+      <a href="https://github.com/sai-vmax/Psyflow/blob/main/SECURITY.md">Security</a>
+    </nav>
+    <p>© 2026 Sai Veeravalli · Free software under the GPL-3.0</p>
   </footer>
 </main>
 </body>
