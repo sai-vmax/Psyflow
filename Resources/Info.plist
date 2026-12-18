@@ -37,6 +37,8 @@
 	<string>Psyflow inserts transcribed text into the app you're using.</string>
 	<key>NSAudioCaptureUsageDescription</key>
 	<string>Psyflow briefly meters system audio to know whether media is actually playing, so it can pause it during dictation. Nothing is recorded or stored.</string>
+	<key>NSHumanReadableCopyright</key>
+	<string>© 2026 Sai Veeravalli. Free software under the GNU GPL v3.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Psyflow records your voice locally to transcribe it. Audio never leaves your Mac.</string>
 	<key>SUEnableAutomaticChecks</key>

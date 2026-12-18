@@ -7,7 +7,8 @@ version into the GitHub release and the in-app update window, so write it for us
 
 - Releases are now signed and come with build provenance, so you can check that
   a download was built from this repository (see SECURITY.md).
-- No changes to the app itself.
+- The app now includes the license texts of the open-source code it's built on
+  (About Psyflow shows the copyright, and the README credits each project).
 
 ## [1.0.2]
 

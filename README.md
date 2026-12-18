@@ -55,6 +55,7 @@ recognition and cleanup both run on your Mac. Your voice never leaves it.
 - [FAQ](#faq)
 - [Building from source](#building-from-source)
 - [Contributing](#contributing)
+- [Acknowledgements](#acknowledgements)
 - [License](#license)
 
 ## How Psyflow compares
@@ -342,7 +343,27 @@ Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for
 to report bugs, propose changes and send a pull request, and
 [SECURITY.md](SECURITY.md) for reporting security problems privately.
 
+## Acknowledgements
+
+Psyflow is built on other people's open-source work:
+
+- [FluidAudio](https://github.com/FluidInference/FluidAudio) (Apache 2.0) runs speech
+  recognition on the Neural Engine.
+- [Cohere Transcribe](https://huggingface.co/FluidInference/cohere-transcribe-2.0-nano-coreml)
+  (Apache 2.0) is the speech model.
+- [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT) runs the AI cleanup model.
+- [Qwen2.5](https://huggingface.co/Qwen) models do the AI cleanup.
+- [Sparkle](https://sparkle-project.org) (MIT) handles updates.
+- The leaderboard's name filter uses the
+  [List of Dirty, Naughty, Obscene, and Otherwise Bad Words](https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words)
+  (CC BY 4.0).
+
+The license texts of the code compiled into Psyflow ship inside the app, in
+`Psyflow.app/Contents/Resources/THIRD-PARTY-NOTICES.txt`.
+
 ## License
+
+Copyright (C) 2026 Sai Veeravalli
 
 Psyflow's code is free software, licensed under the
 [GNU General Public License v3.0](LICENSE). The models it downloads have their own

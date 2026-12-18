@@ -54,6 +54,17 @@ if [ "$CONFIG" = "debug" ]; then
 fi
 cp "$ROOT/modes/"*.json "$RES_DIR/modes/" 2>/dev/null || true
 cp "$ROOT/Resources/AppIcon.icns" "$RES_DIR/" 2>/dev/null || true
+# License texts of the open-source code compiled into the app (MIT and Apache-2.0 require them).
+{
+  echo "Psyflow includes the following open-source software."
+  for f in "$ROOT/.build/checkouts/Sparkle/LICENSE" \
+           "$ROOT/.build/checkouts/FluidAudio/LICENSE" \
+           $(find "$ROOT/.build/checkouts/FluidAudio/ThirdPartyLicenses" -type f | sort); do
+    [ -f "$f" ] || { echo "error: missing license file $f" >&2; exit 1; }
+    printf '\n\n==== %s ====\n\n' "${f#$ROOT/.build/checkouts/}"
+    cat "$f"
+  done
+} > "$RES_DIR/THIRD-PARTY-NOTICES.txt"
 # Record start/stop cues, loaded from Resources/sounds; synthesized if absent.
 if [ -d "$ROOT/Resources/sounds" ]; then cp -R "$ROOT/Resources/sounds" "$RES_DIR/sounds"; fi
 
