@@ -47,6 +47,11 @@ for b in "$BUILD_DIR"/*.bundle; do
 done
 
 cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
+# Debug builds are for local use: leave out the update key so they never offer to replace themselves
+# with an official release. Release builds keep it.
+if [ "$CONFIG" = "debug" ]; then
+  /usr/libexec/PlistBuddy -c "Delete :SUPublicEDKey" "$APP/Contents/Info.plist" 2>/dev/null || true
+fi
 cp "$ROOT/modes/"*.json "$RES_DIR/modes/" 2>/dev/null || true
 cp "$ROOT/Resources/AppIcon.icns" "$RES_DIR/" 2>/dev/null || true
 # Record start/stop cues, loaded from Resources/sounds; synthesized if absent.
