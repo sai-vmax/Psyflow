@@ -156,7 +156,7 @@ Your microphone matters more than anything else for accuracy.
   For the best accuracy, use a dedicated external microphone like the ones
   above.
 
-**What we use:** a DJI Mic Mini on the go, and at the desk a Boya XLR
+**What I use:** a DJI Mic Mini on the go, and at the desk a Boya XLR
 gooseneck microphone plugged into a Universal Audio Apollo Solo audio interface.
 
 ## Install
