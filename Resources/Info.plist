@@ -15,7 +15,7 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0.0</string>
+	<string>1.0.1</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -27,10 +27,8 @@
 			</array>
 		</dict>
 	</array>
-	<!-- Build number: a plain integer, +1 on every release. Sparkle compares it to the appcast's
-	     sparkle:version to decide whether an update is newer. See docs/RELEASING.md. -->
 	<key>CFBundleVersion</key>
-	<string>1</string>
+	<string>2</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
 	<key>LSUIElement</key>
@@ -45,7 +43,6 @@
 	<true/>
 	<key>SUFeedURL</key>
 	<string>https://github.com/sai-vmax/Psyflow/releases/latest/download/appcast.xml</string>
-	<!-- EdDSA public key from Sparkle's generate_keys. Updates stay off until this is set. -->
 	<key>SUPublicEDKey</key>
 	<string>a7PT+aJzpCN6mZjzldbcGRVL5apvmO4GabDkzGgFsbk=</string>
 	<key>SUScheduledCheckInterval</key>

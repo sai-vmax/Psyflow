@@ -3,6 +3,10 @@
 Each release has a `## [X.Y.Z]` section. The release workflow copies the section for the tagged
 version into the GitHub release and the in-app update window, so write it for users.
 
+## [1.0.1]
+
+- Activity shows a Total saved figure next to cloud and subscription cost avoided.
+
 ## [1.0.0]
 
 First public release. Free, with every feature included.

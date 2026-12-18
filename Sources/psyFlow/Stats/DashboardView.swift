@@ -104,6 +104,7 @@ struct DashboardView: View {
                         metric(StatFormat.count(snapshot.localTokens), "Tokens processed on your Mac")
                         metric(StatFormat.money(snapshot.costSaved), "Cloud cost avoided")
                         metric(StatFormat.money(snapshot.subscriptionSaved), "Subscription cost avoided")
+                        metric(StatFormat.money(snapshot.costSaved + snapshot.subscriptionSaved), "Total saved")
                         Spacer(minLength: 0)
                     }
                     Text("Everything ran locally. Nothing was sent to a server or billed. Subscription cost "
