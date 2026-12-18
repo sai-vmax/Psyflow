@@ -1,0 +1,62 @@
+# Severe: blocked anywhere inside a name, after normalization (case, accents, look-alike
+# letters, leetspeak, separators and repeated letters are all folded).
+# Only terms that don't occur inside ordinary words or common names go here. Short slurs
+# that do (e.g. inside "spicy" or "raccoon") belong in word-slurs.txt.
+
+# racial, ethnic, religious
+nigger
+nigga
+niggah
+nigguh
+niggaz
+niglet
+nignog
+negroid
+jigaboo
+jiggaboo
+porchmonkey
+junglebunny
+spearchucker
+tarbaby
+sandnigger
+raghead
+towelhead
+cameljockey
+wetback
+beaner
+chingchong
+zipperhead
+slanteye
+redskin
+halfbreed
+polack
+kikes
+heebs
+christkiller
+muzzie
+muzrat
+pikey
+golliwog
+# homophobic, transphobic
+faggot
+faggit
+fagging
+poofter
+shemale
+tranny
+trannie
+battyboy
+fudgepacker
+sodomite
+carpetmuncher
+# misogynist
+cunt
+whore
+slut
+skank
+femoid
+foid
+feminazi
+bitch
+rapist
+rapeher

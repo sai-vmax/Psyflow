@@ -1,0 +1,14 @@
+ldnoobw-en.txt is an unmodified copy of the file `en` from
+
+  List of Dirty, Naughty, Obscene, and Otherwise Bad Words
+  https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words
+
+Copyright the LDNOOBW contributors, licensed under the Creative Commons Attribution 4.0
+International license (CC BY 4.0): https://creativecommons.org/licenses/by/4.0/
+
+Fetched 2026-12-18. SHA-256:
+af851ecef1d5f212caba17339b12ac39cc2fef7d78c74876f67237644fcee8bd
+
+psyFlow uses it as the "mild" tier of the display-name filter: an entry blocks a name only
+when it is a whole word of the name, or the whole name. Changes psyFlow makes to how the
+words are matched live in community/gen-namefilter.mjs, not in this file.

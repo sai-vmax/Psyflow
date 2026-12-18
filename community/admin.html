@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https: http://localhost:* http://127.0.0.1:*; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Psyflow Usage</title>
+<!--
+  Owner-only. Open this file straight from disk; it is not deployed anywhere.
+  The token is kept in memory for this tab only and sent only to the API base you enter.
+-->
+<style>
+  :root { --bg: #17181a; --panel: #202124; --line: #2e3034; --text: #f4f4f5; --muted: #9a9ca3; --bar: #6b8afd; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+  main { max-width: 1080px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  h2 { font-size: 18px; margin: 36px 0 12px; }
+  h3 { font-size: 13px; font-weight: 600; margin: 0 0 8px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .muted { color: var(--muted); }
+  form { display: flex; gap: 8px; flex-wrap: wrap; margin: 20px 0 12px; }
+  input { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; min-width: 0; }
+  input[name=base] { flex: 2 1 260px; }
+  input[name=token] { flex: 1 1 200px; }
+  button { font: inherit; color: var(--text); background: var(--line); border: 0; border-radius: 8px; padding: 7px 16px; cursor: pointer; }
+  nav { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 8px; }
+  nav a { color: var(--muted); text-decoration: none; }
+  nav a:hover { color: var(--text); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 12px; }
+  .tile, .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; min-width: 0; }
+  .panel { overflow-x: auto; }
+  .wide { grid-column: 1 / -1; }
+  .tile b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .tile span { font-size: 12px; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th { text-align: right; font-weight: 500; font-size: 12px; color: var(--muted); padding: 3px 6px; }
+  td { padding: 4px 6px; border-top: 1px solid var(--line); text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; padding-left: 0; white-space: normal; }
+  td.bar { width: 40%; }
+  .bar i { display: block; height: 8px; border-radius: 4px; background: var(--bar); min-width: 1px; }
+  svg { display: block; width: 100%; height: 56px; }
+  .empty { color: var(--muted); font-size: 13px; }
+  #status { margin: 8px 0 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Psyflow usage</h1>
+  <p class="muted">Anonymous usage stats from people who turned them on. Owner only.</p>
+
+  <form id="form">
+    <input name="base" placeholder="API base, e.g. https://api.example.workers.dev" autocomplete="off" required>
+    <input name="token" type="password" placeholder="Admin token" autocomplete="off" required>
+    <button>Load</button>
+  </form>
+  <p id="status" class="muted"></p>
+
+  <div id="out" hidden>
+    <nav>
+      <a href="#growth">Growth</a><a href="#engagement">Engagement</a><a href="#features">Features</a>
+      <a href="#quality">Quality</a><a href="#environment">Environment</a>
+    </nav>
+    <h2 id="growth">Growth</h2><div id="p-growth"></div>
+    <h2 id="engagement">Engagement</h2><div id="p-engagement"></div>
+    <h2 id="features">Features</h2><div id="p-features"></div>
+    <h2 id="quality">Quality</h2><div id="p-quality"></div>
+    <h2 id="environment">Environment</h2><div id="p-environment"></div>
+  </div>
+</main>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+
+  // Same rules as StatFormat.swift in the app.
+  const StatFormat = {
+    count: (n) => new Intl.NumberFormat().format(n),
+    wpm: (v) => String(Math.round(v)),
+  };
+  const fmt = (v, suffix = '') => (v === null || v === undefined ? '–' : `${typeof v === 'number' ? StatFormat.count(v) : v}${suffix}`);
+
+  // Small DOM helpers. All text goes in through textContent.
+  function el(tag, attrs = {}, ...kids) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    for (const k of kids) e.append(k instanceof Node ? k : document.createTextNode(String(k)));
+    return e;
+  }
+  const panel = (title, ...kids) => el('div', { class: 'panel' }, el('h3', {}, title), ...kids);
+  const widePanel = (title, ...kids) => el('div', { class: 'panel wide' }, el('h3', {}, title), ...kids);
+  // Most recent day that has a value (today is often still empty).
+  const latest = (values) => { for (let i = values.length - 1; i >= 0; i--) if (values[i] !== null && values[i] !== undefined) return values[i]; return null; };
+  const tile = (value, label) => el('div', { class: 'tile' }, el('b', {}, value), el('span', {}, label));
+
+  function sparkline(values) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 100 30');
+    svg.setAttribute('preserveAspectRatio', 'none');
+    if (!values.length) return svg;
+    const max = Math.max(1, ...values);
+    const pts = values.map((v, i) => `${(100 * i) / Math.max(1, values.length - 1)},${29 - (27 * v) / max}`).join(' ');
+    const line = document.createElementNS(ns, 'polyline');
+    line.setAttribute('points', pts);
+    line.setAttribute('fill', 'none');
+    line.setAttribute('stroke', 'var(--bar)');
+    line.setAttribute('stroke-width', '1.5');
+    line.setAttribute('vector-effect', 'non-scaling-stroke');
+    svg.appendChild(line);
+    return svg;
+  }
+
+  function columnBars(values) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 100 30');
+    svg.setAttribute('preserveAspectRatio', 'none');
+    const max = Math.max(1, ...values);
+    const w = 100 / Math.max(1, values.length);
+    values.forEach((v, i) => {
+      const r = document.createElementNS(ns, 'rect');
+      const h = (28 * v) / max;
+      r.setAttribute('x', String(i * w + w * 0.1));
+      r.setAttribute('width', String(w * 0.8));
+      r.setAttribute('y', String(30 - h));
+      r.setAttribute('height', String(Math.max(h, 0.3)));
+      r.setAttribute('fill', 'var(--bar)');
+      svg.appendChild(r);
+    });
+    return svg;
+  }
+
+  // [{value, count}] as a table with relative bars.
+  function barTable(rows, { label = 'Value', unit = '' } = {}) {
+    if (!rows || !rows.length) return el('p', { class: 'empty' }, 'No data yet.');
+    const max = Math.max(1, ...rows.map((r) => r.count));
+    const t = el('table', {}, el('tr', {}, el('th', {}, label), el('th', {}, ''), el('th', {}, 'Count')));
+    for (const r of rows) {
+      const bar = el('td', { class: 'bar' }, el('i'));
+      bar.firstChild.style.width = `${(100 * r.count) / max}%`;
+      t.append(el('tr', {}, el('td', {}, r.value), bar, el('td', {}, fmt(r.count, unit))));
+    }
+    return t;
+  }
+
+  function table(headers, rows) {
+    if (!rows.length) return el('p', { class: 'empty' }, 'No data yet.');
+    const t = el('table', {}, el('tr', {}, ...headers.map((h) => el('th', {}, h))));
+    for (const r of rows) t.append(el('tr', {}, ...r.map((c) => el('td', {}, c))));
+    return t;
+  }
+
+  const LABELS = {
+    commandMode: 'Command mode', snippetExpanded: 'Snippets', correctionApplied: 'Corrections', selfCorrectionPass: 'Self-correction',
+    styleMatchPass: 'Style match', emailFormat: 'Email format', translate: 'Translate', undoAIEdit: 'Undo AI edit',
+    pasteLast: 'Paste last', sendIt: 'Send it', cancelled: 'Cancelled', empty: 'Empty', silentMic: 'Silent mic',
+    tooShort: 'Too short', llmRejectedGuard: 'LLM rejected by guard', llmFallback: 'LLM fallback',
+    'error.stt': 'Errors: speech', 'error.llm': 'Errors: LLM', 'error.insert': 'Errors: insert', 'error.modelDownload': 'Errors: model download',
+    appVersion: 'App version', macOS: 'macOS', chip: 'Chip', memoryGB: 'Memory (GB)', language: 'Language',
+    cleanupLevel: 'Cleanup level', modelTier: 'Model tier', sttBackend: 'Speech engine', daysSinceInstall: 'Days since install',
+    overlay: 'Overlay', sounds: 'Sounds', launchAtLogin: 'Launch at login', customHotkey: 'Custom hotkey', avoidBluetooth: 'Avoid Bluetooth mic',
+    customModes: 'Custom modes', dictionaryTerms: 'Dictionary terms', snippets: 'Snippets', corrections: 'Corrections',
+  };
+  const label = (k) => LABELS[k] || k;
+
+  function renderGrowth(g) {
+    const box = $('p-growth');
+    box.textContent = '';
+    box.append(el('div', { class: 'tiles' },
+      tile(fmt(g.activeNow.daily), 'active today and yesterday'),
+      tile(fmt(g.activeNow.weekly), 'active last 7 days'),
+      tile(fmt(g.activeNow.monthly), 'active last 30 days'),
+      tile(fmt(g.newInstalls.reduce((a, d) => a + d.value, 0)), 'new installs, 90 days')));
+    box.append(el('div', { class: 'grid' },
+      panel('Daily active, 90 days', sparkline(g.dailyActive.map((d) => d.value))),
+      panel('Weekly active, 12 weeks', columnBars(g.weeklyActive.map((d) => d.value))),
+      panel('New installs per day, 90 days', columnBars(g.newInstalls.map((d) => d.value))),
+      panel('Retention by install week',
+        table(['Week', 'Installs', 'D1', 'D7', 'D30'],
+          g.retention.map((r) => [r.week, fmt(r.installs), fmt(r.d1, '%'), fmt(r.d7, '%'), fmt(r.d30, '%')])),
+        el('p', { class: 'empty' }, 'D1: active the next day. D7: days 7 to 13. D30: days 30 to 36. Only installs old enough count.'))));
+  }
+
+  function renderEngagement(e) {
+    const box = $('p-engagement');
+    box.textContent = '';
+    const days = e.perActiveUserDay;
+    box.append(el('div', { class: 'grid' },
+      panel('Dictations per active user per day', sparkline(days.map((d) => d.value.dictations || 0)),
+        el('p', { class: 'empty' }, `Latest: ${fmt(latest(days.map((d) => d.value.dictations)))}`)),
+      panel('Words per active user per day', sparkline(days.map((d) => d.value.words || 0)),
+        el('p', { class: 'empty' }, `Latest: ${fmt(latest(days.map((d) => d.value.words)))}`)),
+      panel('Speaking speed (wpm), active installs', barTable(e.wpm, { label: 'wpm' })),
+      panel('Modes, 30 days', barTable(e.modes, { label: 'Mode' })),
+      panel('Languages, 30 days', barTable(e.languages, { label: 'Language' }))));
+  }
+
+  function renderFeatures(f) {
+    const box = $('p-features');
+    box.textContent = '';
+    box.append(el('div', { class: 'grid' },
+      panel(`Adoption, 30 days (${fmt(f.activeUsers)} active users, ${fmt(f.activeUserDays)} active days)`,
+        table(['Feature', 'Users', 'Uses per active day'],
+          f.perFeature.map((x) => [label(x.feature), fmt(x.adoptionPct, '%'), fmt(x.usesPerActiveDay)]))),
+      panel('Import sources, 30 days', barTable(f.imports, { label: 'Source' }))));
+  }
+
+  function renderQuality(q) {
+    const box = $('p-quality');
+    box.textContent = '';
+    const latency = (rows, name) => table([name, 'Days', 'Speech p50', 'p90', 'LLM p50', 'p90', 'Total p50', 'p90'],
+      rows.map((r) => [r.value, fmt(r.days), fmt(r.sttP50), fmt(r.sttP90), fmt(r.llmP50), fmt(r.llmP90), fmt(r.totalP50), fmt(r.totalP90)]));
+    box.append(el('div', { class: 'tiles' },
+      tile(fmt(q.crashRatePct, '%'), 'days after a crash'),
+      tile(fmt(q.downloadSuccessPct, '%'), `model downloads completed (${fmt(q.downloads.completed)} of ${fmt(q.downloads.started)})`)));
+    box.append(el('div', { class: 'grid' },
+      widePanel('Latency by chip (ms, mean of daily p50/p90)', latency(q.latencyByChip, 'Chip')),
+      widePanel('Latency by model tier (ms, mean of daily p50/p90)', latency(q.latencyByModelTier, 'Tier')),
+      panel('Per 100 dictations, 30 days',
+        table(['Outcome', 'Rate'], Object.entries(q.per100Dictations).map(([k, v]) => [label(k), fmt(v)])))));
+  }
+
+  function renderEnvironment(e) {
+    const box = $('p-environment');
+    box.textContent = '';
+    const panels = ['appVersion', 'macOS', 'chip', 'memoryGB', 'language', 'cleanupLevel', 'modelTier', 'sttBackend', 'daysSinceInstall']
+      .map((k) => panel(label(k), barTable(e[k], { label: label(k) })));
+    panels.push(panel('Mic types (uses, 30 days)', barTable(e.micUses, { label: 'Mic' })));
+    panels.push(panel('Insert method (uses, 30 days)', barTable(e.insertMethodUses, { label: 'Method' })));
+    panels.push(panel('Settings turned on',
+      table(['Setting', 'On'], Object.entries(e.settingsOnPct).map(([k, v]) => [label(k), fmt(v, '%')]))));
+    for (const [k, rows] of Object.entries(e.sizes)) panels.push(panel(label(k), barTable(rows, { label: 'Size' })));
+    box.append(el('p', { class: 'empty' }, `Latest day from each of ${fmt(e.installs)} installs active in the last 30 days.`));
+    box.append(el('div', { class: 'grid' }, ...panels));
+  }
+
+  $('form').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const f = ev.target;
+    const base = f.base.value.trim().replace(/\/+$/, '');
+    $('status').textContent = 'Loading…';
+    try {
+      const res = await fetch(`${base}/v1/admin/usage`, {
+        headers: { authorization: `Bearer ${f.token.value}` },
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
+      });
+      if (res.status === 401) throw new Error('Wrong token.');
+      if (res.status === 404) throw new Error('No admin endpoint there. Is ADMIN_TOKEN set on the Worker?');
+      if (!res.ok) throw new Error(`Request failed (${res.status}).`);
+      const s = await res.json();
+      renderGrowth(s.growth);
+      renderEngagement(s.engagement);
+      renderFeatures(s.features);
+      renderQuality(s.quality);
+      renderEnvironment(s.environment);
+      $('out').hidden = false;
+      $('status').textContent = `Generated ${new Date(s.generatedAt).toLocaleString()}.`;
+    } catch (e) {
+      $('out').hidden = true;
+      $('status').textContent = e instanceof TypeError ? "Couldn't reach the API." : e.message;
+    }
+  });
+})();
+</script>
+</body>
+</html>

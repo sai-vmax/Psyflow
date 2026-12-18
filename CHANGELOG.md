@@ -1,0 +1,23 @@
+# Changelog
+
+Each release has a `## [X.Y.Z]` section. The release workflow copies the section for the tagged
+version into the GitHub release and the in-app update window, so write it for users.
+
+## [1.0.0]
+
+First public release. Free, with every feature included.
+
+- Dictation in any app: hold Right ⌘, talk, let go. Speech recognition and AI
+  cleanup run on your Mac and work offline.
+- Cleans up as you speak: filler words, stutters and spoken corrections ("6 PM,
+  wait, no, 9:30 PM").
+- Numbers, money, times and ordinals written the way you'd type them.
+- Modes for email, chat, notes, code and documents that switch by app, and learn
+  your writing style.
+- Personal dictionary, corrections and snippets; import them from Superwhisper,
+  Wispr Flow, VoiceInk or Handy.
+- Command mode, paste last dictation (⌃⌥V) and undo AI edit (⌃⌥Z).
+- Press Enter by saying "send it", or automatically after each dictation (in chat
+  apps or everywhere).
+- Picks the right AI cleanup model for your Mac and downloads it in one click.
+- Activity stats, an optional leaderboard, and optional anonymous usage stats.

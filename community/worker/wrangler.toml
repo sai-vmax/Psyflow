@@ -1,0 +1,26 @@
+# Psyflow API (leaderboard + usage stats). See ../README.md before deploying.
+#
+# The database_id below is a placeholder on purpose. Put the real one in locally after
+# `npx wrangler d1 create psyflow-api` and don't commit it.
+#
+# The owner-only endpoints need a secret, set with `npx wrangler secret put ADMIN_TOKEN`.
+# It never goes in this file. Without it those endpoints answer 404.
+
+name = "api"
+main = "src/worker.mjs"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# Wrangler picks the account you're logged in to. If you have more than one:
+# account_id = "REPLACE_WITH_ACCOUNT_ID"
+
+# No request logs, no log push. Keep both off.
+logpush = false
+
+[observability]
+enabled = false
+
+[[d1_databases]]
+binding = "DB"
+database_name = "psyflow-api"
+database_id = "REPLACE_WITH_DATABASE_ID"

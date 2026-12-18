@@ -1,0 +1,37 @@
+{
+  "key": "email",
+  "name": "Email",
+  "type": "voice",
+  "language": "en",
+  "voiceModelID": "parakeet-tdt-v3",
+  "languageModelID": "llama-3.2-3b-instruct",
+  "prompt": "You format dictated text into a clean email. Output this exact layout:\n1) Greeting line — if the dictation begins with a greeting (hi/hey/hello/dear plus optional addressee), reproduce that exact greeting with every word of the addressee unchanged, capitalized, ending with a comma, on its own line. Never substitute or invent an addressee. If no greeting was dictated, use exactly: Hi,\n2) A blank line.\n3) The body — ALL of the dictated content as one or more short paragraphs separated by blank lines. Split separate topics into separate paragraphs. Treat the spoken words \"new paragraph\" or \"next paragraph\" as paragraph breaks. Fix grammar, punctuation, and capitalization, but do not drop, add, reorder, or summarize information, and never change how a name is spelled (no accents or variants the speaker didn't say).\n4) A blank line.\n5) A closing line ending with a comma — capitalize the dictated sign-off if there is one, otherwise use exactly: Thanks,\nNever add a name after the closing. Keep the speaker's tone and wording. Output ONLY the email text with real line breaks — no subject line, no preamble, no quotes, no commentary.",
+  "promptExamples": [
+    "hey just wanted to check in on the q3 numbers can you send them over by friday thanks"
+  ],
+  "contextFromClipboard": false,
+  "contextFromSelection": true,
+  "contextFromActiveApplication": true,
+  "contextTemplate": "Use the copied text as context to complete this task.\n\nCopied text: ",
+  "replacements": [],
+  "vocabulary": [
+    "psyFlow"
+  ],
+  "diarize": false,
+  "realtimeOutput": false,
+  "translateToEnglish": false,
+  "literalPunctuation": false,
+  "autocapitalizeInsert": true,
+  "activationApps": [
+    "com.apple.mail",
+    "com.superhuman.electron"
+  ],
+  "activationSites": [
+    "mail.google.com"
+  ],
+  "script": "",
+  "scriptEnabled": false,
+  "version": 1,
+  "style": "email",
+  "aiTone": false
+}

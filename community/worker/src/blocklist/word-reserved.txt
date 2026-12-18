@@ -1,0 +1,3 @@
+# Impersonation: blocked as a whole word of the name ("Admin-Sam"), not inside other words ("Badminton").
+admin
+sysadmin

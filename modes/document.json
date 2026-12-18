@@ -1,0 +1,36 @@
+{
+  "key": "document",
+  "name": "Document",
+  "type": "voice",
+  "language": "en",
+  "voiceModelID": "parakeet-tdt-v3",
+  "languageModelID": "",
+  "prompt": "",
+  "promptExamples": [],
+  "contextFromClipboard": false,
+  "contextFromSelection": false,
+  "contextFromActiveApplication": true,
+  "contextTemplate": "",
+  "replacements": [],
+  "vocabulary": [],
+  "diarize": false,
+  "realtimeOutput": false,
+  "translateToEnglish": false,
+  "literalPunctuation": false,
+  "autocapitalizeInsert": true,
+  "smartCleanup": true,
+  "activationApps": [
+    "com.microsoft.Word",
+    "com.apple.iWork.Pages"
+  ],
+  "activationSites": [
+    "docs.google.com",
+    "officeapps.live.com",
+    "word-edit.officeapps.live.com"
+  ],
+  "script": "",
+  "scriptEnabled": false,
+  "version": 1,
+  "style": "prose",
+  "aiTone": false
+}

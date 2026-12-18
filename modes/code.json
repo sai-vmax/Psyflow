@@ -1,0 +1,42 @@
+{
+  "key": "code",
+  "name": "Code",
+  "type": "voice",
+  "language": "en",
+  "voiceModelID": "parakeet-tdt-v3",
+  "languageModelID": "",
+  "prompt": "",
+  "promptExamples": [],
+  "contextFromClipboard": false,
+  "contextFromSelection": false,
+  "contextFromActiveApplication": true,
+  "contextTemplate": "",
+  "replacements": [],
+  "vocabulary": [
+    "psyFlow",
+    "Swift",
+    "async",
+    "await",
+    "Parakeet",
+    "CoreML"
+  ],
+  "diarize": false,
+  "realtimeOutput": false,
+  "translateToEnglish": false,
+  "literalPunctuation": false,
+  "autocapitalizeInsert": false,
+  "activationApps": [
+    "com.microsoft.VSCode",
+    "com.apple.dt.Xcode",
+    "com.todesktop.230313mzl4w4u92",
+    "dev.zed.Zed"
+  ],
+  "activationSites": [
+    "github.com"
+  ],
+  "script": "",
+  "scriptEnabled": false,
+  "version": 1,
+  "style": "verbatim",
+  "aiTone": false
+}

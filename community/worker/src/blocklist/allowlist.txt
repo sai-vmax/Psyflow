@@ -1,0 +1,34 @@
+# Known false positives. Before the substring check these words are cut out of the name, so
+# whatever is left is still checked ("Scunthorpe" passes, "Scunthorpe" + a slur doesn't).
+# A whole word of the name that equals one of these is also skipped by the word check.
+scunthorpe
+penistone
+cockburn
+shitake
+shiitake
+mishit
+therapist
+therapists
+nazir
+nazira
+nazareth
+skill
+skills
+skillthe
+assassin
+cassidy
+essex
+sussex
+middlesex
+hancock
+dickens
+dickinson
+pushpa
+matsushita
+grapes
+ashkenazi
+grace
+hooker
+cumming
+slutsky
+officially

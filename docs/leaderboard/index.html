@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Psyflow Leaderboard</title>
+<style>
+  :root {
+    --bg: #17181a;
+    --panel: #202124;
+    --line: #2e3034;
+    --text: #f4f4f5;
+    --muted: #9a9ca3;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { max-width: 720px; margin: 0 auto; padding: 48px 16px 64px; }
+  h1 { font-size: 28px; font-weight: 700; margin: 0 0 6px; letter-spacing: -0.01em; }
+  p { margin: 0; }
+  .muted { color: var(--muted); }
+  .lede { margin-bottom: 28px; }
+  .across { margin-bottom: 36px; }
+  .across h2 { font-size: 17px; font-weight: 600; margin: 0 0 12px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+  .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; min-width: 0; }
+  .tile b { display: block; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .tile span { font-size: 12px; color: var(--muted); }
+  .across p { font-size: 12px; color: var(--muted); margin-top: 10px; }
+  .controls { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .seg { display: flex; gap: 2px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 3px; }
+  .seg button {
+    font: inherit; font-size: 13px; color: var(--muted); background: none; border: 0;
+    border-radius: 6px; padding: 4px 12px; cursor: pointer;
+  }
+  .seg button[aria-pressed="true"] { background: var(--line); color: var(--text); }
+  .seg button:disabled { opacity: 0.35; cursor: default; }
+  select { font: inherit; font-size: 13px; color: var(--text); background: var(--panel); border: 1px solid var(--line);
+    border-radius: 8px; padding: 4px 8px; }
+  .chip { display: inline-block; margin-left: 8px; padding: 0 7px; border-radius: 999px; font-size: 11px;
+    line-height: 18px; color: var(--muted); background: var(--line); vertical-align: 1px; white-space: nowrap; }
+  .creator { display: inline-flex; align-items: center; gap: 3px; margin-left: 8px; padding: 0 7px; border-radius: 999px;
+    font-size: 11px; line-height: 18px; color: var(--muted); background: rgba(219, 168, 46, 0.14); vertical-align: 1px; white-space: nowrap; }
+  .creator svg { width: 11px; height: 11px; fill: #dba82e; }
+  .count { font-size: 13px; color: var(--muted); margin-bottom: 6px; min-height: 1.5em; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { padding: 9px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+  th { font-size: 12px; font-weight: 500; color: var(--muted); }
+  th:nth-child(2), td:nth-child(2) { text-align: left; width: 100%; white-space: normal; word-break: break-word; }
+  td:first-child, th:first-child { color: var(--muted); width: 3em; }
+  tr.top td:first-child { color: var(--text); font-weight: 700; }
+  .note { padding: 24px 0; color: var(--muted); }
+  footer { margin-top: 48px; font-size: 13px; color: var(--muted); }
+  footer p + p { margin-top: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Psyflow Leaderboard</h1>
+  <p class="muted lede">People who chose to join, ranked by words dictated, time saved, speaking speed and day streak. Psyflow runs on your Mac; joining shares only those numbers and a display name.</p>
+
+  <p id="soon" class="note" hidden>The leaderboard opens soon.</p>
+
+  <section class="across" id="across" hidden aria-label="Across Psyflow">
+    <h2>Across Psyflow</h2>
+    <div class="tiles" id="tiles"></div>
+    <p>Totals from people who share anonymous usage stats.</p>
+  </section>
+
+  <section id="live" hidden aria-label="Leaderboard">
+    <div class="controls">
+      <div class="seg" id="ranges" role="group" aria-label="Time range">
+        <button data-range="today" aria-pressed="false">Today</button>
+        <button data-range="week" aria-pressed="true">Week</button>
+        <button data-range="month" aria-pressed="false">Month</button>
+        <button data-range="all" aria-pressed="false">All time</button>
+      </div>
+      <div class="seg" id="sorts" role="group" aria-label="Rank by">
+        <button data-sort="words" aria-pressed="true">Words</button>
+        <button data-sort="wpm" aria-pressed="false" title="Ranked by month and all time">Speed</button>
+        <button data-sort="streak" aria-pressed="false" title="Ranked by month and all time">Streak</button>
+        <button data-sort="time" aria-pressed="false">Time saved</button>
+      </div>
+      <select id="chip" aria-label="Chip"><option value="">All Macs</option></select>
+    </div>
+    <p class="count" id="count"></p>
+    <table>
+      <thead><tr><th>#</th><th>Name</th><th id="valueHead">Words</th></tr></thead>
+      <tbody id="board"></tbody>
+    </table>
+    <p id="note" class="note" hidden></p>
+  </section>
+
+  <footer>
+    <p>Numbers are reported by the app and capped to stay plausible, so treat them as friendly, not official.</p>
+    <p id="updated"></p>
+  </footer>
+</main>
+
+<script>
+// The deployed Worker, e.g. "https://api.<subdomain>.workers.dev". Empty = opens soon.
+const API_BASE = 'https://api.psyflow.workers.dev';
+
+(function () {
+  const $ = (id) => document.getElementById(id);
+
+  // Same rules as StatFormat.swift in the app.
+  const StatFormat = {
+    count: (n) => new Intl.NumberFormat().format(n),
+    wpm: (v) => String(Math.round(v)),
+    money: (usd) => new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' }).format(usd),
+    duration(minutes) {
+      const total = Math.max(0, Math.round(minutes));
+      const units = [[525600, 'yr'], [43200, 'mo'], [10080, 'wk'], [1440, 'd'], [60, 'h'], [1, 'min']];
+      if (total < 60) return `${total} min`;
+      const i = units.findIndex(([size]) => total >= size);
+      const [size, name] = units[i];
+      let out = `${StatFormat.count(Math.floor(total / size))} ${name}`;
+      if (i + 1 < units.length) {
+        const [nextSize, nextName] = units[i + 1];
+        const second = Math.floor((total % size) / nextSize);
+        if (second > 0) out += ` ${second} ${nextName}`;
+      }
+      return out;
+    },
+  };
+
+  if (!API_BASE) {
+    $('soon').hidden = false;
+    return;
+  }
+  $('live').hidden = false;
+  const base = API_BASE.replace(/\/+$/, '');
+  const SHORT = new Set(['today', 'week']);
+  let range = 'week';
+  let sort = 'words';
+  let chip = ''; // "", "M3" or "M3/Pro" ("M3/base" for the plain chip)
+  let seq = 0;
+
+  // Gold crown + "Creator", drawn inline so no icon font or emoji is needed.
+  function creatorBadge() {
+    const ns = 'http://www.w3.org/2000/svg';
+    const span = document.createElement('span');
+    span.className = 'creator';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS(ns, 'path');
+    path.setAttribute('d', 'M3 7l4.5 4L12 4l4.5 7L21 7l-2 11H5L3 7zm2 13h14v2H5v-2z');
+    svg.appendChild(path);
+    span.append(svg, document.createTextNode('Creator'));
+    return span;
+  }
+
+  const chipLabel = (c) => (c.tier ? `${c.family} ${c.tier}` : c.family);
+
+  // Families and tiers people show, as filter options. Rebuilt only when the set changes.
+  let chipOptions = '';
+  function syncChipOptions(chips) {
+    const opts = [];
+    for (const f of chips || []) {
+      opts.push([f.family, f.tiers.length > 1 ? `All ${f.family}` : chipLabel({ family: f.family, tier: f.tiers[0] })]);
+      if (f.tiers.length > 1) for (const t of f.tiers) opts.push([`${f.family}/${t || 'base'}`, `  ${chipLabel({ family: f.family, tier: t })}`]);
+    }
+    const sig = JSON.stringify(opts);
+    if (sig === chipOptions) return;
+    chipOptions = sig;
+    const sel = $('chip');
+    sel.textContent = '';
+    sel.append(new Option('All Macs', ''));
+    for (const [value, text] of opts) sel.append(new Option(text, value));
+    sel.value = opts.some(([v]) => v === chip) ? chip : '';
+  }
+
+  function value(e) {
+    if (sort === 'wpm') return StatFormat.wpm(e.wpm) + ' wpm';
+    if (sort === 'streak') return e.streak === 1 ? '1 day' : StatFormat.count(e.streak) + ' days';
+    if (sort === 'time') return StatFormat.duration(e.minutesSaved || 0);
+    return StatFormat.count(e.words);
+  }
+
+  function showNote(text) {
+    $('note').textContent = text;
+    $('note').hidden = false;
+  }
+
+  function syncButtons() {
+    document.querySelectorAll('#ranges button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.range === range)));
+    document.querySelectorAll('#sorts button').forEach((b) => {
+      b.setAttribute('aria-pressed', String(b.dataset.sort === sort));
+      b.disabled = (b.dataset.sort === 'wpm' || b.dataset.sort === 'streak') && SHORT.has(range);
+    });
+    $('valueHead').textContent = { wpm: 'Speed', streak: 'Streak', time: 'Time saved' }[sort] || 'Words';
+  }
+
+  async function load() {
+    const mine = ++seq;
+    syncButtons();
+    const body = $('board');
+    body.textContent = '';
+    $('note').hidden = true;
+    $('count').textContent = 'Loading…';
+    try {
+      const [family, tier] = chip.split('/');
+      const filter = family ? `&chip=${encodeURIComponent(family)}${tier ? `&tier=${encodeURIComponent(tier)}` : ''}` : '';
+      const res = await fetch(`${base}/v1/leaderboard?range=${range}&sort=${sort}${filter}`, { credentials: 'omit', referrerPolicy: 'no-referrer' });
+      if (!res.ok) throw new Error(String(res.status));
+      const data = await res.json();
+      if (mine !== seq) return;
+      syncChipOptions(data.chips);
+      for (const e of data.entries) {
+        const tr = document.createElement('tr');
+        if (e.rank <= 3) tr.className = 'top';
+        const cells = [StatFormat.count(e.rank), e.name, value(e)].map((v) => {
+          const td = document.createElement('td');
+          td.textContent = String(v); // names are user text; never innerHTML
+          return td;
+        });
+        if (e.badge === 'creator') cells[1].appendChild(creatorBadge());
+        if (e.chip) {
+          const badge = document.createElement('span');
+          badge.className = 'chip';
+          badge.textContent = chipLabel(e.chip);
+          cells[1].appendChild(badge);
+        }
+        tr.append(...cells);
+        body.appendChild(tr);
+      }
+      $('count').textContent = data.total ? `${StatFormat.count(data.total)} ranked${data.total > data.entries.length ? `, top ${data.entries.length} shown` : ''}` : '';
+      if (!data.entries.length) showNote(range === 'today' ? 'Nobody has dictated today yet.' : 'No one on the board yet.');
+      if (data.updatedAt) $('updated').textContent = 'Updated ' + new Date(data.updatedAt).toLocaleString() + '. Refreshes every few minutes.';
+    } catch {
+      if (mine !== seq) return;
+      $('count').textContent = '';
+      showNote("Couldn't load the leaderboard right now.");
+    }
+  }
+
+  // Hidden unless the server has enough people to show totals.
+  async function loadAcross() {
+    try {
+      const res = await fetch(`${base}/v1/platform`, { credentials: 'omit', referrerPolicy: 'no-referrer' });
+      if (!res.ok) return;
+      const p = await res.json();
+      if (!p.ready) return;
+      const tiles = [
+        [StatFormat.count(p.wordsToday), 'Words today'],
+        [StatFormat.count(p.wordsThisWeek), 'Words this week'],
+        [StatFormat.count(p.wordsAllTime), 'Words all time'],
+        [StatFormat.duration(p.minutesSavedToday), 'Time saved today'],
+        [StatFormat.duration(p.minutesSavedThisWeek), 'Time saved this week'],
+        [StatFormat.duration(p.minutesSavedAllTime), 'Time saved all time'],
+        [p.averageWpm ? `${StatFormat.wpm(p.averageWpm)} wpm` : '–', 'Average speed'],
+        [StatFormat.count(p.tokensAllTime), 'Tokens processed'],
+        [StatFormat.money(p.cloudCostSavedUSDAllTime), 'Cloud cost avoided'],
+        [StatFormat.money(p.subscriptionSavedUSDAllTime), 'Subscription cost avoided'],
+      ];
+      const box = $('tiles');
+      for (const [value, label] of tiles) {
+        const div = document.createElement('div');
+        div.className = 'tile';
+        const b = document.createElement('b');
+        b.textContent = value;
+        const span = document.createElement('span');
+        span.textContent = label;
+        div.append(b, span);
+        box.appendChild(div);
+      }
+      $('across').hidden = false;
+    } catch {
+      // Totals are optional; the board still works.
+    }
+  }
+
+  document.querySelectorAll('#ranges button').forEach((b) => b.addEventListener('click', () => {
+    range = b.dataset.range;
+    if (SHORT.has(range) && (sort === 'wpm' || sort === 'streak')) sort = 'words';
+    load();
+  }));
+  $('chip').addEventListener('change', (ev) => {
+    chip = ev.target.value;
+    load();
+  });
+  document.querySelectorAll('#sorts button').forEach((b) => b.addEventListener('click', () => {
+    if (b.disabled) return;
+    sort = b.dataset.sort;
+    load();
+  }));
+
+  loadAcross();
+  load();
+})();
+</script>
+</body>
+</html>

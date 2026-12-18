@@ -1,0 +1,9 @@
+# "88" is blocked only when the name also contains one of these (e.g. "Aryan88").
+aryan
+adolf
+reich
+skinhead
+white
+wpww
+nordic
+heil

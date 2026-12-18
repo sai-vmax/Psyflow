@@ -1,0 +1,6 @@
+# Whole words the word-level lists would otherwise block. Unlike allowlist.txt these are not
+# cut out before the substring check, so "Dick" passes but "Dickhead" doesn't.
+dick
+xx
+butt
+scat

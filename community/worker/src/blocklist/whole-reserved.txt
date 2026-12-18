@@ -1,0 +1,22 @@
+# Reserved: blocked only as the entire name, so "Team-Rocket" and "Call-Me-Al" are fine.
+admin
+administrator
+mod
+mods
+moderator
+staff
+support
+team
+owner
+dev
+developer
+root
+system
+sysadmin
+null
+undefined
+anonymous
+everyone
+nobody
+you
+me

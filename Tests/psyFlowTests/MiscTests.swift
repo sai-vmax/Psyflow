@@ -1,0 +1,232 @@
+import XCTest
+@testable import psyFlow
+
+final class VADTests: XCTestCase {
+    func testTrimsSilence() {
+        var buf = [Float](repeating: 0, count: 16_000)
+        buf += (0..<8_000).map { _ in Float.random(in: -0.3...0.3) }
+        buf += [Float](repeating: 0, count: 16_000)
+        XCTAssertLessThan(VAD.trimSilence(buf).count, buf.count)
+    }
+    func testTinyBufferUnchanged() {
+        XCTAssertEqual(VAD.trimSilence([Float](repeating: 0.1, count: 40)).count, 40)
+    }
+    func testPureSilenceNotOverTrimmed() {
+        XCTAssertEqual(VAD.trimSilence([Float](repeating: 0, count: 16_000)).count, 16_000)
+    }
+}
+
+final class AppCatalogTests: XCTestCase {
+    private let c = AppCatalog.shared
+    func testMailAppHint() { XCTAssertEqual(c.formatHint(bundleID: "com.apple.mail", url: nil), "email") }
+    func testGmailURLHint() { XCTAssertEqual(c.formatHint(bundleID: nil, url: "https://mail.google.com/mail/u/6/#inbox"), "email") }
+    func testURLBeatsApp() {
+        XCTAssertEqual(c.formatHint(bundleID: "com.apple.mail", url: "https://github.com/x/y"),
+                       "technical comment or issue")
+    }
+    func testWordAndDocsAreDocumentProse() {
+        XCTAssertEqual(c.formatHint(bundleID: "com.microsoft.Word", url: nil), "document prose")
+        XCTAssertEqual(c.formatHint(bundleID: nil, url: "https://docs.google.com/document/d/abc"), "document prose")
+    }
+    func testUnknownIsNil() {
+        XCTAssertNil(c.formatHint(bundleID: "com.unknown.app", url: "https://example.com"))
+    }
+}
+
+final class URLCommandTests: XCTestCase {
+    func testOpenPaneAndSetup() {
+        guard case .open("leaderboard")? = PsyflowURL.parse(URL(string: "psyflow://open?pane=Leaderboard")!) else {
+            return XCTFail("open pane")
+        }
+        guard case .setup? = PsyflowURL.parse(URL(string: "psyflow://setup")!) else { return XCTFail("setup") }
+        XCTAssertNil(PsyflowURL.parse(URL(string: "psyflow://open")!))
+    }
+
+    private func tag(_ s: String) -> String {
+        guard let u = URL(string: s), let cmd = PsyflowURL.parse(u) else { return "nil" }
+        switch cmd {
+        case .record: return "record"
+        case .recordMode(let m): return "recordMode(\(m))"
+        case .stop: return "stop"; case .toggle: return "toggle"; case .cancel: return "cancel"
+        case .mode(let k): return "mode(\(k ?? "auto"))"
+        case .settings: return "settings"; case .dashboard: return "dashboard"
+        case .open(let p): return "open(\(p))"; case .setup: return "setup"
+        }
+    }
+    func testRecord() { XCTAssertEqual(tag("psyflow://record"), "record") }
+    func testRecordWithMode() { XCTAssertEqual(tag("psyflow://record?mode=email"), "recordMode(email)") }
+    func testModeAuto() { XCTAssertEqual(tag("psyflow://mode?key=auto"), "mode(auto)") }
+    func testAutoCaseInsensitive() { XCTAssertEqual(tag("psyflow://mode?key=AUTO"), "mode(auto)") }
+    func testModeKeyVerbatim() { XCTAssertEqual(tag("psyflow://mode?key=email"), "mode(email)") }
+    func testStopToggleCancelDashboard() {
+        XCTAssertEqual(tag("psyflow://toggle"), "toggle")
+        XCTAssertEqual(tag("psyflow://stop"), "stop")
+        XCTAssertEqual(tag("psyflow://cancel"), "cancel")
+        XCTAssertEqual(tag("psyflow://stats"), "dashboard")
+    }
+    func testWrongSchemeAndUnknownHost() {
+        XCTAssertEqual(tag("https://example.com"), "nil")
+        XCTAssertEqual(tag("psyflow://bogus"), "nil")
+    }
+}
+
+final class DictionarySuggesterTests: XCTestCase {
+    private func rec(_ text: String) -> DictationRecord {
+        DictationRecord(timestamp: Date(), appBundleID: nil, appName: nil, modeKey: "d",
+                        words: text.split(separator: " ").count, characters: text.count,
+                        audioSeconds: 1, processingSeconds: 0, text: text)
+    }
+
+    func testSurfacesRecurringAndBrandNames() {
+        let history = [rec("met with Acme today"), rec("Acme called again"), rec("ship the DataHive build")]
+        let s = DictionarySuggester.candidates(from: history, existing: [])
+        XCTAssertTrue(s.contains("DataHive"), "internal-caps brand word")     // strong signal
+        XCTAssertTrue(s.contains("Acme"), "recurring capitalized name")      // recurs ≥2
+    }
+
+    func testExcludesExistingAndCommonWords() {
+        let history = [rec("Acme and Acme"), rec("The The The")]
+        let s = DictionarySuggester.candidates(from: history, existing: ["acme"])
+        XCTAssertFalse(s.contains("Acme"), "already in dictionary")
+        XCTAssertFalse(s.contains("The"), "common stop word")
+    }
+}
+
+final class LogRotationTests: XCTestCase {
+    private func tempLog() -> URL {
+        URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("psyflow_rot_\(UUID().uuidString).log")
+    }
+
+    func testRotatesWhenOverLimit() {
+        let url = tempLog(), backup = url.appendingPathExtension("1")
+        defer { try? FileManager.default.removeItem(at: url); try? FileManager.default.removeItem(at: backup) }
+        try? Data(repeating: 65, count: 2048).write(to: url)
+        XCTAssertTrue(Log.rotate(url, maxBytes: 1024))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path), "original is moved aside")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: backup.path), "backup (.1) created")
+    }
+
+    func testDoesNotRotateUnderLimit() {
+        let url = tempLog(); defer { try? FileManager.default.removeItem(at: url) }
+        try? Data(repeating: 65, count: 100).write(to: url)
+        XCTAssertFalse(Log.rotate(url, maxBytes: 1024))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
+    }
+
+    func testRotateReplacesStaleBackup() {
+        let url = tempLog(), backup = url.appendingPathExtension("1")
+        defer { try? FileManager.default.removeItem(at: url); try? FileManager.default.removeItem(at: backup) }
+        try? Data("stale".utf8).write(to: backup)                 // pre-existing old backup
+        try? Data(repeating: 66, count: 4096).write(to: url)
+        XCTAssertTrue(Log.rotate(url, maxBytes: 1024))
+        XCTAssertEqual((try? Data(contentsOf: backup))?.count, 4096, "backup is replaced by the rotated file")
+    }
+}
+
+final class MicrophoneManagerTests: XCTestCase {
+    func testUnknownUIDResolvesNil() {
+        XCTAssertNil(MicrophoneManager.deviceID(forUID: "psyflow.nonexistent.\(UUID().uuidString)"))
+    }
+    func testEnumerationDoesNotCrash() {
+        _ = MicrophoneManager.inputDevices()   // output-only devices must not trap
+    }
+}
+
+final class UsableAudioTests: XCTestCase {
+    // Parakeet rejects < 300 ms of 16 kHz audio; the pipeline must treat an accidental key tap as an
+    // empty dictation, not a transcription error.
+    func testEmptyAndTinyBuffersAreUnusable() {
+        XCTAssertFalse(DictationController.hasUsableAudio(sampleCount: 0))
+        XCTAssertFalse(DictationController.hasUsableAudio(sampleCount: 4_799))   // 299.9 ms
+    }
+    func testFloorAndAboveAreUsable() {
+        XCTAssertTrue(DictationController.hasUsableAudio(sampleCount: 4_800))    // exactly 300 ms
+        XCTAssertTrue(DictationController.hasUsableAudio(sampleCount: 16_000))   // 1 s
+    }
+}
+
+final class SingleInstanceTests: XCTestCase {
+    typealias I = SingleInstance.Info
+    private let t100 = Date(timeIntervalSince1970: 100)
+    private let t200 = Date(timeIntervalSince1970: 200)
+
+    func testNoOtherInstanceStays() {
+        XCTAssertFalse(SingleInstance.shouldDefer(me: I(launchDate: t100, pid: 10), others: []))
+    }
+    func testDefersToEarlierInstance() {
+        XCTAssertTrue(SingleInstance.shouldDefer(me: I(launchDate: t200, pid: 30),
+                                                 others: [I(launchDate: t100, pid: 20)]))
+    }
+    func testOldestInstanceStays() {
+        XCTAssertFalse(SingleInstance.shouldDefer(me: I(launchDate: t100, pid: 20),
+                                                  others: [I(launchDate: t200, pid: 30)]))
+    }
+    func testTieBreakByPID() {
+        // Same launch time → lower pid is primary.
+        XCTAssertTrue(SingleInstance.shouldDefer(me: I(launchDate: t100, pid: 30),
+                                                 others: [I(launchDate: t100, pid: 20)]))
+        XCTAssertFalse(SingleInstance.shouldDefer(me: I(launchDate: t100, pid: 10),
+                                                  others: [I(launchDate: t100, pid: 20)]))
+    }
+    func testDefersIfAnyOtherIsPrimary() {
+        // A mix: one newer, one older → still defer (the older one is primary).
+        XCTAssertTrue(SingleInstance.shouldDefer(me: I(launchDate: t200, pid: 25),
+                                                 others: [I(launchDate: t200, pid: 99),
+                                                          I(launchDate: t100, pid: 40)]))
+    }
+}
+
+/// Smart Cleanup on requests the speech model's `.clean` transcript; raw modes get `.verbatim`.
+final class CohereTranscriptModeTests: XCTestCase {
+    func testSmartCleanupModesUseCleanTranscript() {
+        XCTAssertTrue(CohereTranscriber.usesCleanTranscript(for: Mode(key: "default", name: "Default")))
+    }
+
+    func testRawModesStayVerbatim() {
+        var raw = Mode(key: "transcript", name: "Transcript")
+        raw.smartCleanup = false
+        XCTAssertFalse(CohereTranscriber.usesCleanTranscript(for: raw))
+    }
+}
+
+
+/// The LLM passes may reformat numbers but never invent or change them.
+final class LLMNumberGuardTests: XCTestCase {
+    func testInventedMinutesAndMeridiemAreCaught() {
+        XCTAssertTrue(LlamaCppCleanup.inventsNumbers(source: "I'll pick you up at 8 PM", output: "I'll pick you up at 8:30 PM"))
+        XCTAssertTrue(LlamaCppCleanup.inventsNumbers(source: "Let's meet at 8:30.", output: "Let's meet at 8:30 AM."))
+        XCTAssertTrue(LlamaCppCleanup.inventsNumbers(source: "send $45 today", output: "send $54 today"))
+        XCTAssertTrue(LlamaCppCleanup.inventsNumbers(source: "The call is at 10:15 AM tomorrow.", output: "The call is at 10:15 tomorrow"))
+    }
+
+    func testSelfCorrectionKeepsTheCorrectedTime() {
+        XCTAssertFalse(LlamaCppCleanup.inventsNumbers(source: "Can we meet Monday at 6 PM? Wait, no, at 9:30 PM.",
+                                                      output: "Can we meet Monday at 9:30 PM?"))
+        XCTAssertTrue(LlamaCppCleanup.inventsNumbers(source: "Can we meet Monday at 6 PM? Wait, no, at 9:30 PM.",
+                                                     output: "Can we meet Monday at 9:30 AM?"))
+    }
+
+    func testPureReformattingPasses() {
+        XCTAssertFalse(LlamaCppCleanup.inventsNumbers(source: "I paid 5 dollars", output: "I paid $5."))
+        XCTAssertFalse(LlamaCppCleanup.inventsNumbers(source: "at 8 PM", output: "at 8:00 PM"))
+        XCTAssertFalse(LlamaCppCleanup.inventsNumbers(source: "meet me on the twenty-first", output: "Meet me on the 21st"))
+        XCTAssertFalse(LlamaCppCleanup.inventsNumbers(source: "We have 2,000 users", output: "we have 2000 users"))
+        XCTAssertFalse(LlamaCppCleanup.inventsNumbers(source: "um so yeah call me", output: "So yeah, call me."))
+    }
+}
+
+
+final class SelfCorrectionCueTests: XCTestCase {
+    func testCuesDetected() {
+        XCTAssertTrue(SelfCorrection.hasCue("Can we meet Monday at 6 PM? Wait, no, at 9:30 PM."))
+        XCTAssertTrue(SelfCorrection.hasCue("Send it to Mike, actually no, send it to Sarah."))
+        XCTAssertTrue(SelfCorrection.hasCue("Order 3 boxes, scratch that, 4 boxes."))
+        XCTAssertTrue(SelfCorrection.hasCue("Tuesday. No, Wednesday."))
+    }
+
+    func testPlainDictationHasNoCue() {
+        XCTAssertFalse(SelfCorrection.hasCue("Can we meet Monday at 9:30 PM?"))
+        XCTAssertFalse(SelfCorrection.hasCue("There is no reason to worry about it."))
+        XCTAssertFalse(SelfCorrection.hasCue("I know the answer."))
+    }
+}

@@ -1,0 +1,37 @@
+{
+  "key": "slack",
+  "name": "Slack",
+  "type": "voice",
+  "language": "en",
+  "voiceModelID": "parakeet-tdt-v3",
+  "languageModelID": "",
+  "prompt": "",
+  "promptExamples": [],
+  "contextFromClipboard": false,
+  "contextFromSelection": false,
+  "contextFromActiveApplication": true,
+  "contextTemplate": "",
+  "replacements": [],
+  "vocabulary": [
+    "Slack",
+    "psyFlow",
+    "Parakeet"
+  ],
+  "diarize": false,
+  "realtimeOutput": false,
+  "translateToEnglish": false,
+  "literalPunctuation": false,
+  "autocapitalizeInsert": true,
+  "activationApps": [
+    "com.tinyspeck.slackmacgap"
+  ],
+  "activationSites": [
+    "slack.com",
+    "app.slack.com"
+  ],
+  "script": "",
+  "scriptEnabled": false,
+  "version": 1,
+  "style": "team-chat",
+  "aiTone": true
+}

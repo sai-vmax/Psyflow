@@ -1,0 +1,39 @@
+# Build output
+.build/
+build/
+dist/
+.swiftpm/
+*.xcodeproj/xcuserdata/
+DerivedData/
+
+# Local notes and tool state (never published)
+HANDOFF.md
+.goosehints
+.ruff_cache/
+*.local.md
+
+# Third-party audio cues are not redistributable; the app synthesizes its own
+Resources/sounds/
+
+# Models, engines and recordings
+*.gguf
+*.mlmodelc/
+*.wav
+*.aiff
+*.caf
+recordings/
+
+# Secrets
+.env
+.env.*
+*.pem
+*.p12
+*.key
+*.mobileprovision
+
+# macOS
+.DS_Store
+
+# Cloudflare tooling state (account details)
+.wrangler/
+node_modules/

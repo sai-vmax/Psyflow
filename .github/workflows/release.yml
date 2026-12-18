@@ -1,0 +1,167 @@
+name: Release
+
+# Push a tag like v0.2.0 to build, sign and publish Psyflow plus the Sparkle appcast.
+# See docs/RELEASING.md.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check version
+        env:
+          HAS_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY != '' }}
+        run: |
+          VERSION="${TAG#v}"
+          PLIST=Resources/Info.plist
+          SHORT=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$PLIST")
+          BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$PLIST")
+          KEY=$(/usr/libexec/PlistBuddy -c "Print :SUPublicEDKey" "$PLIST")
+          [ "$SHORT" = "$VERSION" ] || { echo "::error::tag $TAG but CFBundleShortVersionString is $SHORT"; exit 1; }
+          [[ "$BUILD" =~ ^[0-9]+$ ]] || { echo "::error::CFBundleVersion must be a plain integer, got $BUILD"; exit 1; }
+          [ "$KEY" != "REPLACE_WITH_PUBLIC_ED_KEY" ] || { echo "::error::SUPublicEDKey is still the placeholder"; exit 1; }
+          [ "$HAS_KEY" = "true" ] || { echo "::error::SPARKLE_PRIVATE_KEY secret is not set"; exit 1; }
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "BUILD=$BUILD" >> "$GITHUB_ENV"
+
+      - name: Test
+        run: swift test
+
+      # A stable self-signed identity keeps the designated requirement the same across releases,
+      # so macOS keeps the Accessibility and Microphone grants after an update. Ad hoc changes it
+      # every build.
+      - name: Import signing certificate
+        env:
+          P12: ${{ secrets.SIGNING_CERT_P12 }}
+          P12_PASSWORD: ${{ secrets.SIGNING_CERT_PASSWORD }}
+        run: |
+          if [ -z "$P12" ] || [ -z "$P12_PASSWORD" ]; then
+            echo "::warning::SIGNING_CERT_P12 / SIGNING_CERT_PASSWORD not set. Building ad hoc: users will have to re-grant Accessibility after this update."
+            echo "SIGN_IDENTITY=-" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          KEYCHAIN_PASSWORD=$(uuidgen)
+          umask 077
+          printf '%s' "$P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 3600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN" -f pkcs12 -P "$P12_PASSWORD" -T /usr/bin/codesign
+          rm -f "$RUNNER_TEMP/cert.p12"
+          # Lets codesign use the key without the "allow access" dialog, which would hang CI.
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
+          # codesign and find-identity only look in the search list.
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+
+          # Self-signed, so it is listed as untrusted; codesign still signs with it.
+          NAME=$(security find-identity -p codesigning "$KEYCHAIN" | sed -n 's/^ *1) [0-9A-F]\{40\} "\(.*\)".*$/\1/p' | head -1)
+          [ -n "$NAME" ] || { echo "::error::no code signing identity in SIGNING_CERT_P12"; exit 1; }
+          echo "Signing as: $NAME"
+          echo "SIGN_IDENTITY=$NAME" >> "$GITHUB_ENV"
+
+      - name: Build app
+        run: bash scripts/build_app.sh release
+
+      - name: Verify bundle
+        run: |
+          codesign --verify --deep --strict --verbose=2 build/Psyflow.app
+          # build_app.sh falls back to ad hoc if the identity fails; don't ship that silently.
+          if [ "$SIGN_IDENTITY" != "-" ]; then
+            codesign -dvv build/Psyflow.app 2>&1 | grep -qxF "Authority=$SIGN_IDENTITY" ||
+              { echo "::error::app is not signed with $SIGN_IDENTITY"; exit 1; }
+          fi
+
+      - name: Zip
+        run: |
+          mkdir -p dist
+          # ditto keeps the framework symlinks and signatures intact; plain zip does not.
+          ditto -c -k --sequesterRsrc --keepParent build/Psyflow.app "dist/Psyflow-$VERSION.zip"
+
+      - name: Release notes
+        run: |
+          # The CHANGELOG section for this version, or the body of a release already made by hand.
+          awk -v v="$VERSION" '
+            /^## / { if (found) exit
+                     h = $0; sub(/^## +\[?/, "", h); sub(/[] ].*$/, "", h)
+                     if (h == v) { found = 1; next } }
+            found { print }
+          ' CHANGELOG.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            gh release view "$TAG" --json body -q .body > notes.md 2>/dev/null || true
+          fi
+          grep -q '[^[:space:]]' notes.md || { echo "::error::no CHANGELOG.md section for $VERSION and no release body"; exit 1; }
+          cat notes.md
+
+      - name: Sign update and write appcast
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: |
+          # sign_update ships in the Sparkle package SwiftPM already downloaded, so it matches the
+          # framework version in the app.
+          SIGN_UPDATE=$(find .build/artifacts -path '*/bin/sign_update' -type f | head -1)
+          [ -x "$SIGN_UPDATE" ] || { echo "::error::sign_update not found"; exit 1; }
+          ZIP="dist/Psyflow-$VERSION.zip"
+          SIG=$(printf '%s' "$SPARKLE_PRIVATE_KEY" | "$SIGN_UPDATE" --ed-key-file - -p "$ZIP")
+          LENGTH=$(stat -f%z "$ZIP")
+          URL="https://github.com/$GH_REPO/releases/download/$TAG/Psyflow-$VERSION.zip"
+
+          # One item per appcast: SUFeedURL points at releases/latest, so clients only ever read
+          # the newest release's appcast. Notes stay markdown (Sparkle 2.9+ renders it).
+          SIG="$SIG" LENGTH="$LENGTH" URL="$URL" python3 - <<'PY'
+          import os
+          from email.utils import formatdate
+          from xml.sax.saxutils import escape, quoteattr
+
+          e = os.environ
+          notes = open("notes.md").read().strip().replace("]]>", "]]]]><![CDATA[>")
+          open("dist/appcast.xml", "w").write(f"""<?xml version="1.0" encoding="utf-8"?>
+          <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+            <channel>
+              <title>Psyflow</title>
+              <link>https://github.com/{escape(e["GH_REPO"])}</link>
+              <item>
+                <title>Version {escape(e["VERSION"])}</title>
+                <pubDate>{formatdate(usegmt=True)}</pubDate>
+                <sparkle:version>{escape(e["BUILD"])}</sparkle:version>
+                <sparkle:shortVersionString>{escape(e["VERSION"])}</sparkle:shortVersionString>
+                <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+                <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+                <description sparkle:format="markdown"><![CDATA[{notes}]]></description>
+                <enclosure url={quoteattr(e["URL"])} length="{e["LENGTH"]}" type="application/octet-stream" sparkle:edSignature={quoteattr(e["SIG"])}/>
+              </item>
+            </channel>
+          </rss>
+          """)
+          PY
+          xmllint --noout dist/appcast.xml
+          cat dist/appcast.xml
+
+      - name: Publish
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "dist/Psyflow-$VERSION.zip" dist/appcast.xml --clobber
+          else
+            gh release create "$TAG" "dist/Psyflow-$VERSION.zip" dist/appcast.xml \
+              --title "Psyflow $VERSION" --notes-file notes.md --verify-tag
+          fi
+
+      - name: Remove signing keychain
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/cert.p12"
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          if [ -f "$KEYCHAIN" ]; then security delete-keychain "$KEYCHAIN"; fi

@@ -1,0 +1,34 @@
+{
+  "key": "imessage",
+  "name": "Messages",
+  "type": "voice",
+  "language": "en",
+  "voiceModelID": "parakeet-tdt-v3",
+  "languageModelID": "",
+  "prompt": "",
+  "promptExamples": [],
+  "contextFromClipboard": false,
+  "contextFromSelection": false,
+  "contextFromActiveApplication": false,
+  "contextTemplate": "",
+  "replacements": [],
+  "vocabulary": [],
+  "diarize": false,
+  "realtimeOutput": false,
+  "translateToEnglish": false,
+  "literalPunctuation": false,
+  "autocapitalizeInsert": true,
+  "activationApps": [
+    "com.apple.MobileSMS",
+    "net.whatsapp.WhatsApp"
+  ],
+  "activationSites": [
+    "web.whatsapp.com",
+    "messenger.com"
+  ],
+  "script": "",
+  "scriptEnabled": false,
+  "version": 1,
+  "style": "casual",
+  "aiTone": true
+}

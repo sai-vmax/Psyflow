@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDisplayName</key>
+	<string>Psyflow</string>
+	<key>CFBundleExecutable</key>
+	<string>psyFlow</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIdentifier</key>
+	<string>com.psyflow.app</string>
+	<key>CFBundleName</key>
+	<string>Psyflow</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0.0</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.psyflow.app</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>psyflow</string>
+			</array>
+		</dict>
+	</array>
+	<!-- Build number: a plain integer, +1 on every release. Sparkle compares it to the appcast's
+	     sparkle:version to decide whether an update is newer. See docs/RELEASING.md. -->
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<key>LSUIElement</key>
+	<false/>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Psyflow inserts transcribed text into the app you're using.</string>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>Psyflow briefly meters system audio to know whether media is actually playing, so it can pause it during dictation. Nothing is recorded or stored.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Psyflow records your voice locally to transcribe it. Audio never leaves your Mac.</string>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUFeedURL</key>
+	<string>https://github.com/sai-vmax/Psyflow/releases/latest/download/appcast.xml</string>
+	<!-- EdDSA public key from Sparkle's generate_keys. Updates stay off until this is set. -->
+	<key>SUPublicEDKey</key>
+	<string>a7PT+aJzpCN6mZjzldbcGRVL5apvmO4GabDkzGgFsbk=</string>
+	<key>SUScheduledCheckInterval</key>
+	<integer>86400</integer>
+</dict>
+</plist>
