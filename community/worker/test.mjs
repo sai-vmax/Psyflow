@@ -766,26 +766,36 @@ if (sqlite) {
     }
   });
 
-  await test('scorecard badge keeps the last good score when Scorecard is down', async () => {
+  await test('scorecard badge and report keep the last good result when Scorecard is down', async () => {
     const realFetch = globalThis.fetch;
-    const badge = async () => {
-      const w = (await import(`./src/worker.mjs?badge=${Math.random()}`)).default; // skip the per-isolate cache
-      const res = await w.fetch(new Request('https://example.test/v1/badge/scorecard'), env, { waitUntil() {} });
+    const get = async (path) => {
+      const w = (await import(`./src/worker.mjs?sc=${Math.random()}`)).default; // skip the per-isolate cache
+      const res = await w.fetch(new Request(`https://example.test${path}`), env, { waitUntil() {} });
       assert.equal(res.status, 200);
       return res.json();
     };
+    const api = (score) => async () => new Response(JSON.stringify({
+      date: '2026-12-18T12:00:00Z', score, repo: { commit: 'abc1234' },
+      checks: [{ name: 'License', score: 10, reason: 'license file detected', details: ['x'], documentation: { url: 'https://example.test/doc' } }],
+    }), { status: 200 });
     try {
       globalThis.fetch = async () => new Response('{}', { status: 500 });
-      assert.equal((await badge()).message, 'see report');            // nothing stored yet
-      globalThis.fetch = async () => new Response(JSON.stringify({ score: 7.1 }), { status: 200 });
-      assert.equal((await badge()).message, '7.1');
+      assert.equal((await get('/v1/badge/scorecard')).message, 'see report');   // nothing stored yet
+      assert.equal((await get('/v1/scorecard')).ok, false);
+      globalThis.fetch = api(7.1);
+      assert.equal((await get('/v1/badge/scorecard')).message, '7.1');
       globalThis.fetch = async () => new Response('not found', { status: 404 });
-      assert.equal((await badge()).message, '7.1');                   // outage: last good score
+      assert.equal((await get('/v1/badge/scorecard')).message, '7.1');           // outage: last good score
+      const r = await get('/v1/scorecard');
+      assert.deepEqual([r.score, r.commit, r.checks[0].name, r.checks[0].url], [7.1, 'abc1234', 'License', 'https://example.test/doc']);
+      assert.equal(r.checks[0].details, undefined);                              // trimmed
       globalThis.fetch = async () => { throw new Error('network'); };
-      assert.equal((await badge()).message, '7.1');
-      globalThis.fetch = async () => new Response(JSON.stringify({ score: 7.6 }), { status: 200 });
-      assert.equal((await badge()).message, '7.6');
-      assert.equal(q(`SELECT value FROM meta WHERE key = 'scorecard'`).value, '7.6');
+      assert.equal((await get('/v1/scorecard')).score, 7.1);
+      globalThis.fetch = api(7.6);
+      assert.equal((await get('/v1/badge/scorecard')).message, '7.6');
+      env.DB.raw.prepare(`UPDATE meta SET value = '6.5' WHERE key = 'scorecard'`).run(); // a row from before reports were kept
+      globalThis.fetch = async () => new Response('', { status: 404 });
+      assert.equal((await get('/v1/badge/scorecard')).message, '6.5');
     } finally {
       globalThis.fetch = realFetch;
     }

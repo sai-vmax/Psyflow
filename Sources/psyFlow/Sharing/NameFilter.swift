@@ -157,6 +157,22 @@ enum NameFilter {
         return words
     }
 
+    /// Splits on separators only, ignoring case: "aDMiN-Sam" -> ["aDMiN", "Sam"].
+    static func splitParts(_ s: String) -> [String] {
+        var parts: [String] = []
+        var cur = String.UnicodeScalarView()
+        for c in s.unicodeScalars {
+            if isWordChar(c) {
+                cur.append(c)
+            } else if !cur.isEmpty {
+                parts.append(String(cur))
+                cur = String.UnicodeScalarView()
+            }
+        }
+        if !cur.isEmpty { parts.append(String(cur)) }
+        return parts
+    }
+
     private static func runs(_ s: String) -> Runs {
         var out: Runs = []
         for u in s.unicodeScalars {
@@ -200,6 +216,7 @@ enum NameFilter {
     static func isOffensive(_ raw: String) -> Bool {
         let base = mapScalars(stripMarks(raw), upper)
         let words = splitWords(base)
+        let parts = splitParts(base)  // so scrambled capitals can't break a word apart
         let folded = fold(base)
         let digits = alnumOnly(folded)
 
@@ -211,7 +228,8 @@ enum NameFilter {
             for t in substringTerms where pieces.contains(where: { contains($0, t) }) { return true }
 
             let ws = words.map { lettersOnly(leet(fold($0), one: one)) }.filter { !$0.isEmpty }
-            var candidates = windows(ws).filter { !allow.contains($0) }
+            let ps = parts.map { lettersOnly(leet(fold($0), one: one)) }.filter { !$0.isEmpty }
+            var candidates = (windows(ws) + windows(ps)).filter { !allow.contains($0) }
             if !allow.contains(joined) { candidates.append(joined) }
             for t in wordTerms where candidates.contains(where: { matchesWhole($0, t) }) { return true }
             for t in wholeTerms where matchesWhole(joined, t) { return true }
@@ -222,7 +240,8 @@ enum NameFilter {
         let digitPieces = cutAllowed(digits)
         for t in substringDigitTerms where digitPieces.contains(where: { contains($0, t) }) { return true }
         let digitWords = words.map { alnumOnly(fold($0)) }.filter { !$0.isEmpty }
-        let digitCandidates = windows(digitWords) + [digits]
+        let digitParts = parts.map { alnumOnly(fold($0)) }.filter { !$0.isEmpty }
+        let digitCandidates = windows(digitWords) + windows(digitParts) + [digits]
         for t in wordDigitTerms where digitCandidates.contains(where: { matchesWhole($0, t) }) { return true }
 
         return false

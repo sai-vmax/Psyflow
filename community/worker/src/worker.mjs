@@ -67,7 +67,10 @@ async function route(request, env, ctx) {
       return (await isAdmin(request, env)) ? moderate(request, env) : adminDenied(env);
     case '/v1/badge/scorecard':
       if (method !== 'GET') return notAllowed('GET');
-      return cachedGet(`${url.origin}/v1/badge/scorecard`, ctx, () => scorecard(env));
+      return cachedGet(`${url.origin}/v1/badge/scorecard`, ctx, async () => scorecardBadge((await scorecard(env))?.score));
+    case '/v1/scorecard':
+      if (method !== 'GET') return notAllowed('GET');
+      return cachedGet(`${url.origin}/v1/scorecard`, ctx, async () => (await scorecard(env)) ?? { ok: false });
     default:
       return json({ error: 'not found' }, 404);
   }
@@ -654,33 +657,52 @@ async function moderate(request, env) {
   return adminJson({ ok: true, installId: id, changed: res.meta ? res.meta.changes : null }, 200);
 }
 
-// README badge. Serves the last score Scorecard returned, so an outage on their side never
-// shows up as an error on the badge.
+// README badge and the site's Scorecard page. Serve the last report Scorecard returned, so an
+// outage on their side never shows up as an error.
 
 const SCORECARD_URL = 'https://api.scorecard.dev/projects/github.com/sai-vmax/Psyflow';
 
+function trimScorecard(r) {
+  if (!r || typeof r.score !== 'number' || !Number.isFinite(r.score) || !Array.isArray(r.checks)) return null;
+  const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
+  return {
+    ok: true,
+    score: r.score,
+    date: str(r.date, 40),
+    commit: str(r.repo?.commit, 40),
+    checks: r.checks.slice(0, 40).map((c) => ({
+      name: str(c.name, 60),
+      score: typeof c.score === 'number' ? c.score : -1,
+      reason: str(c.reason, 300),
+      url: str(c.documentation?.url, 300),
+    })),
+  };
+}
+
 async function scorecard(env) {
-  let score = null;
+  let report = null;
   try {
     const res = await fetch(SCORECARD_URL, { headers: { 'user-agent': 'Psyflow' }, signal: AbortSignal.timeout(4000) });
-    if (res.ok) {
-      const s = (await res.json())?.score;
-      if (typeof s === 'number' && Number.isFinite(s)) score = s;
-    }
+    if (res.ok) report = trimScorecard(await res.json());
   } catch {
-    // Fall back to the stored score below.
+    // Fall back to the stored report below.
   }
-  if (score !== null) {
+  if (report) {
     await env.DB.prepare(
       `INSERT INTO meta (key, value, updated_at) VALUES ('scorecard', ?1, ?2)
        ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
        WHERE meta.value <> excluded.value`,
-    ).bind(String(score), Date.now()).run();
-  } else {
-    const row = await env.DB.prepare(`SELECT value FROM meta WHERE key = 'scorecard'`).first();
-    if (row) score = Number(row.value);
+    ).bind(JSON.stringify(report), Date.now()).run();
+    return report;
   }
-  return scorecardBadge(score);
+  const row = await env.DB.prepare(`SELECT value FROM meta WHERE key = 'scorecard'`).first();
+  if (!row) return null;
+  try {
+    const stored = JSON.parse(row.value);
+    return typeof stored === 'number' ? { ok: true, score: stored, checks: [] } : stored; // older rows held just the score
+  } catch {
+    return null;
+  }
 }
 
 // Plumbing

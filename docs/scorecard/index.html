@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https:; img-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Security Scorecard — Psyflow</title>
+<meta name="description" content="Psyflow's OpenSSF Scorecard results: automated checks of the project's security practices.">
+<link rel="icon" type="image/png" href="../favicon.png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #111113; --panel: #18181b; --line: #2a2a2e; --text: #f4f4f5;
+    --muted: #a1a1aa; --soft: #c9c9d1; --accent: #2563eb;
+    --good: #22c55e; --mid: #eab308; --low: #ef4444;
+    --rounded: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+         -webkit-font-smoothing: antialiased; }
+  main { max-width: 820px; margin: 0 auto; padding: 0 24px; }
+  p { margin: 0; }
+  a { color: var(--soft); }
+  [hidden] { display: none !important; }
+
+  .top { display: flex; align-items: center; justify-content: space-between; padding: 22px 0; }
+  .back { display: inline-flex; align-items: center; gap: 10px; color: var(--soft); text-decoration: none;
+          font-weight: 600; padding: 6px 10px 6px 6px; margin-left: -6px; border-radius: 10px; }
+  .back:hover { background: var(--panel); color: var(--text); }
+  .back svg { width: 16px; height: 16px; }
+  .back img { width: 24px; height: 24px; border-radius: 6px; }
+  .get { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 9px;
+         background: var(--accent); color: #fff; text-decoration: none; font-weight: 600; font-size: 14px; }
+  .get:hover { background: #1d4fd8; }
+  .get svg { width: 15px; height: 15px; }
+
+  .head { text-align: center; padding: 36px 0 8px; }
+  .head .icon { width: 44px; height: 44px; color: var(--muted); }
+  h1 { font-size: clamp(30px, 5vw, 40px); letter-spacing: -0.025em; line-height: 1.1; margin: 10px 0 12px; }
+  .lede { color: var(--soft); max-width: 580px; margin: 0 auto; font-size: 16px; text-wrap: balance; }
+
+  .summary { margin-top: 36px; display: flex; align-items: center; gap: 24px; flex-wrap: wrap;
+             background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px 24px; }
+  .big { font: 700 52px/1 var(--rounded); font-variant-numeric: tabular-nums; }
+  .big small { font-size: 20px; color: var(--muted); font-weight: 600; }
+  .summary .meta { color: var(--muted); font-size: 14px; }
+  .summary .meta b { color: var(--text); font-weight: 600; }
+  .summary .links { margin-left: auto; display: flex; gap: 16px; font-size: 14px; }
+
+  .checks { margin-top: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 6px 8px; }
+  .check { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; padding: 12px 12px; }
+  .check + .check { border-top: 1px solid var(--line); }
+  .check h2 { font-size: 15px; font-weight: 600; margin: 0; }
+  .check h2 a { color: var(--text); text-decoration: none; }
+  .check h2 a:hover { text-decoration: underline; }
+  .check p { grid-column: 1 / -1; color: var(--muted); font-size: 13px; }
+  .score { display: flex; align-items: center; gap: 10px; font: 600 14px var(--rounded); font-variant-numeric: tabular-nums; }
+  .bar { width: 90px; height: 6px; border-radius: 3px; background: #2f2f35; overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 3px; }
+  .na { color: var(--muted); font-weight: 500; }
+  .note { padding: 28px 16px; color: var(--muted); text-align: center; }
+  .small { margin-top: 14px; text-align: center; font-size: 12px; color: var(--muted); }
+
+  footer { margin-top: 64px; padding: 28px 0 40px; border-top: 1px solid var(--line);
+           text-align: center; color: var(--muted); font-size: 14px; }
+  footer nav { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px 22px; margin-bottom: 10px; }
+  footer a { color: var(--muted); text-decoration: none; }
+  footer a:hover { color: var(--text); }
+
+  @media (max-width: 680px) {
+    .get .long { display: none; }
+    .summary .links { margin-left: 0; }
+    .bar { width: 56px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <a class="back" href="../">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      <img src="../favicon.png" alt="">Psyflow
+    </a>
+    <a class="get" href="https://github.com/sai-vmax/Psyflow/releases/latest">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>
+      <span>Download<span class="long"> for Mac</span></span>
+    </a>
+  </header>
+
+  <section class="head">
+    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.4-7 10-4-1.6-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>
+    <h1>Security Scorecard</h1>
+    <p class="lede">OpenSSF Scorecard is the Open Source Security Foundation's automated check of a project's
+      security practices. It scans Psyflow's repository every week.</p>
+  </section>
+
+  <p id="note" class="note">Loading the latest results…</p>
+
+  <section id="report" hidden aria-label="Scorecard results">
+    <div class="summary">
+      <div class="big" id="score"></div>
+      <div class="meta">
+        <p><b>OpenSSF Scorecard</b></p>
+        <p id="scanned"></p>
+      </div>
+      <div class="links">
+        <a href="https://scorecard.dev/viewer/?uri=github.com/sai-vmax/Psyflow">Official report</a>
+        <a href="https://github.com/sai-vmax/Psyflow/actions/workflows/scorecard.yml">Scan history</a>
+      </div>
+    </div>
+    <div class="checks" id="checks"></div>
+    <p class="small">Checks marked “not applicable” don't count toward the score.</p>
+  </section>
+
+  <footer>
+    <nav>
+      <a href="https://github.com/sai-vmax/Psyflow/releases">Releases</a>
+      <a href="https://github.com/sai-vmax/Psyflow/blob/main/PRIVACY.md">Privacy</a>
+      <a href="https://github.com/sai-vmax/Psyflow/blob/main/SECURITY.md">Security</a>
+    </nav>
+    <p>© 2026 Sai Veeravalli · Free software under the GPL-3.0</p>
+  </footer>
+</main>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  };
+  const color = (s) => (s >= 7 ? 'var(--good)' : s >= 4 ? 'var(--mid)' : 'var(--low)');
+  const safeUrl = (u) => (/^https:\/\//.test(u || '') ? u : null);
+
+  async function load() {
+    try {
+      const res = await fetch('https://api.psyflow.workers.dev/v1/scorecard', { credentials: 'omit', referrerPolicy: 'no-referrer' });
+      if (!res.ok) throw new Error(String(res.status));
+      const r = await res.json();
+      if (!r.ok || typeof r.score !== 'number') throw new Error('no report');
+
+      $('score').append(document.createTextNode(r.score.toFixed(1)), el('small', '', ' / 10'));
+      const when = r.date ? new Date(r.date).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '';
+      $('scanned').textContent = [when && `Last scanned ${when}`, r.commit && `commit ${r.commit.slice(0, 7)}`].filter(Boolean).join(' · ');
+
+      const checks = [...(r.checks || [])].sort((a, b) => (b.score - a.score) || a.name.localeCompare(b.name));
+      const box = $('checks');
+      for (const c of checks) {
+        const row = el('div', 'check');
+        const h = el('h2');
+        const url = safeUrl(c.url);
+        if (url) {
+          const a = el('a', '', c.name);
+          a.href = url;
+          h.append(a);
+        } else {
+          h.textContent = c.name;
+        }
+        const score = el('div', 'score');
+        if (c.score < 0) {
+          score.append(el('span', 'na', 'Not applicable'));
+        } else {
+          const bar = el('span', 'bar');
+          const fill = el('i');
+          fill.style.width = `${Math.max(0, Math.min(10, c.score)) * 10}%`;
+          fill.style.background = color(c.score);
+          bar.append(fill);
+          score.append(bar, el('span', '', `${c.score} / 10`));
+        }
+        row.append(h, score);
+        let reason = c.reason || '';
+        if (/^internal error/i.test(reason)) reason = "Scorecard can't read this setting with the access its scan runs with";
+        reason = reason.replace(/[.\s]+$/, '');
+        if (reason) row.append(el('p', '', reason.charAt(0).toUpperCase() + reason.slice(1) + '.'));
+        box.append(row);
+      }
+      $('note').hidden = true;
+      $('report').hidden = false;
+    } catch {
+      $('note').textContent = "Couldn't load the results right now. See the official report on scorecard.dev.";
+    }
+  }
+  load();
+})();
+</script>
+</body>
+</html>

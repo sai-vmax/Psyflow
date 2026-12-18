@@ -87,6 +87,11 @@ export function splitWords(s) {
   return words;
 }
 
+/** Splits on separators only, ignoring case: "aDMiN-Sam" -> ["aDMiN", "Sam"]. */
+export function splitParts(s) {
+  return s.split(/[^\p{L}\p{N}@$!]+/u).filter(Boolean);
+}
+
 function runs(s) {
   const out = [];
   for (const c of s) {
@@ -152,6 +157,7 @@ function windows(words) {
 export function isOffensiveName(raw) {
   const base = mapChars(stripMarks(raw), UPPER);
   const words = splitWords(base);
+  const parts = splitParts(base); // so scrambled capitals can't break a word apart
   const folded = fold(base);
   const digits = alnumOnly(folded);
 
@@ -163,7 +169,8 @@ export function isOffensiveName(raw) {
     for (const t of T.substring) if (pieces.some((p) => contains(p, t))) return true;
 
     const ws = words.map((w) => lettersOnly(leet(fold(w), one))).filter(Boolean);
-    const candidates = windows(ws).filter((c) => !ALLOW.has(c));
+    const ps = parts.map((w) => lettersOnly(leet(fold(w), one))).filter(Boolean);
+    const candidates = [...windows(ws), ...windows(ps)].filter((c) => !ALLOW.has(c));
     if (!ALLOW.has(joined)) candidates.push(joined);
     for (const t of T.word) if (candidates.some((c) => matchesWhole(c, t))) return true;
     for (const t of T.whole) if (matchesWhole(joined, t)) return true;
@@ -174,7 +181,8 @@ export function isOffensiveName(raw) {
   const digitPieces = cutAllowed(digits);
   for (const t of T.substringDigits) if (digitPieces.some((p) => contains(p, t))) return true;
   const digitWords = words.map((w) => alnumOnly(fold(w))).filter(Boolean);
-  const digitCandidates = [...windows(digitWords), digits];
+  const digitParts = parts.map((w) => alnumOnly(fold(w))).filter(Boolean);
+  const digitCandidates = [...windows(digitWords), ...windows(digitParts), digits];
   for (const t of T.wordDigits) if (digitCandidates.some((c) => matchesWhole(c, t))) return true;
 
   return false;

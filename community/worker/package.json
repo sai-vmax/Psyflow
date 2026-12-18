@@ -1,0 +1,13 @@
+{
+  "name": "psyflow-api",
+  "private": true,
+  "description": "Psyflow's opt-in leaderboard and usage stats server (Cloudflare Worker).",
+  "license": "GPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "test": "node test.mjs && node fuzz.test.js"
+  },
+  "devDependencies": {
+    "fast-check": "5.0.1"
+  }
+}
