@@ -8,12 +8,14 @@ on:
     tags: ["v*"]
 
 permissions:
-  contents: write
-  id-token: write      # build provenance
-  attestations: write  # build provenance
+  contents: read
 
 jobs:
   release:
+    permissions:
+      contents: write      # create the release
+      id-token: write      # build provenance
+      attestations: write  # build provenance
     runs-on: macos-latest
     env:
       GH_TOKEN: ${{ github.token }}
@@ -96,6 +98,7 @@ jobs:
       # Signed record that this zip was built from this commit by GitHub Actions.
       # Check a download with: gh attestation verify Psyflow-X.Y.Z.zip -R sai-vmax/Psyflow
       - name: Build provenance
+        id: attest
         uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
         with:
           subject-path: dist/Psyflow-*.zip
@@ -125,6 +128,8 @@ jobs:
           [ -x "$SIGN_UPDATE" ] || { echo "::error::sign_update not found"; exit 1; }
           ZIP="dist/Psyflow-$VERSION.zip"
           SIG=$(printf '%s' "$SPARKLE_PRIVATE_KEY" | "$SIGN_UPDATE" --ed-key-file - -p "$ZIP")
+          # Detached EdDSA signature next to the zip, the same one the appcast carries.
+          printf '%s\n' "$SIG" > "$ZIP.sig"
           LENGTH=$(stat -f%z "$ZIP")
           URL="https://github.com/$GH_REPO/releases/download/$TAG/Psyflow-$VERSION.zip"
 
@@ -160,11 +165,16 @@ jobs:
           cat dist/appcast.xml
 
       - name: Publish
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
         run: |
+          ZIP="dist/Psyflow-$VERSION.zip"
+          cp "$BUNDLE" "$ZIP.sigstore.json"   # provenance, verifiable offline too
+          ASSETS=("$ZIP" "$ZIP.sig" "$ZIP.sigstore.json" dist/appcast.xml)
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "dist/Psyflow-$VERSION.zip" dist/appcast.xml --clobber
+            gh release upload "$TAG" "${ASSETS[@]}" --clobber
           else
-            gh release create "$TAG" "dist/Psyflow-$VERSION.zip" dist/appcast.xml \
+            gh release create "$TAG" "${ASSETS[@]}" \
               --title "Psyflow $VERSION" --notes-file notes.md --verify-tag
           fi
 
