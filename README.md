@@ -354,8 +354,8 @@ Psyflow is built on other people's open-source work:
 - [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT) runs the AI cleanup model.
 - [Qwen2.5](https://huggingface.co/Qwen) models do the AI cleanup.
 - [Sparkle](https://sparkle-project.org) (MIT) handles updates.
-- The leaderboard's name filter uses the
-  [List of Dirty, Naughty, Obscene, and Otherwise Bad Words](https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words)
+- The leaderboard's name filter uses
+  [this word list](https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words)
   (CC BY 4.0).
 
 The license texts of the code compiled into Psyflow ship inside the app, in
