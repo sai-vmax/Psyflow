@@ -8,6 +8,7 @@
 //   word terms (short slurs, the LDNOOBW list) block only as a whole word of the name, a run
 //     of up to three words, or the whole name;
 //   whole terms (reserved words) block only as the whole name;
+//   most word-list slurs also block fused with common words ("big" + slur), via common-words.txt;
 //   "88" blocks only next to a hate term from hate-88-context.txt.
 // Repeated letters are tolerated: a term matches when each of its letters appears at least
 // as many times in a row ("fuuuck" matches "fuck", "nigeria" doesn't match a double-g term).
@@ -136,6 +137,30 @@ const T = {
 };
 // Exempt from the word check. Only F.allow is also cut out before the substring check.
 const ALLOW = new Set([...F.allow, ...F.allowWords]);
+const COMMON = new Set(F.common.split(' '));
+const FUSED_ALLOW = new Set(F.fusedAllow);
+
+/** "" or one or two common words of 3+ letters each. */
+function isCommonWords(s) {
+  if (!s) return true;
+  if (COMMON.has(s)) return true;
+  for (let i = 3; i <= s.length - 3; i++) if (COMMON.has(s.slice(0, i)) && COMMON.has(s.slice(i))) return true;
+  return false;
+}
+
+/** A fused-check slur with only common words around it: "bigXXX", "XXXboy". Not "raccoon". */
+function fusedHit(joined) {
+  if (FUSED_ALLOW.has(joined)) return false;
+  for (const t of F.fused) {
+    for (let i = joined.indexOf(t); i !== -1; i = joined.indexOf(t, i + 1)) {
+      const before = joined.slice(0, i);
+      const after = joined.slice(i + t.length);
+      if ((before || after) && isCommonWords(before) && isCommonWords(after)) return true;
+    }
+  }
+  return false;
+}
+
 // Longest first, so "skillthe" is cut before "skill".
 const ALLOW_CUT = [...F.allow].sort((a, b) => b.length - a.length);
 
@@ -174,6 +199,7 @@ export function isOffensiveName(raw) {
     if (!ALLOW.has(joined)) candidates.push(joined);
     for (const t of T.word) if (candidates.some((c) => matchesWhole(c, t))) return true;
     for (const t of T.whole) if (matchesWhole(joined, t)) return true;
+    if (fusedHit(joined)) return true;
 
     if (digits.includes('88') && F.context88.some((w) => joined.includes(w))) return true;
   }

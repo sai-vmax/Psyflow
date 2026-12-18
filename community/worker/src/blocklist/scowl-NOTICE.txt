@@ -1,0 +1,13 @@
+common-words.txt is derived from the hunspell en_US dictionary built from SCOWL / the English
+Speller Database (https://github.com/en-wl/wordlist), release 2026.02.25: lowercase words of 3 to 10
+letters, flags removed.
+
+Copyright 2000-2026 by Kevin Atkinson
+
+Permission to use, copy, modify, distribute, and sell any part of the English
+Speller Database (ESDB, previously known as SCOWLv2), or word lists
+created from it, is hereby granted without fee, provided that the above
+copyright notice appears in all copies and that both the above copyright
+notice and this notice appear in supporting documentation.  Kevin Atkinson
+makes no representations about the suitability of this database for any
+purpose.  It is provided "as is" without express or implied warranty.

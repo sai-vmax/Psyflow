@@ -204,6 +204,35 @@ enum NameFilter {
         return out.split(separator: "|").map(String.init)
     }
 
+    private static let common: Set<String> = Set(NameFilterData.common.split(separator: " ").map(String.init))
+    private static let fusedAllow: Set<String> = Set(NameFilterData.fusedAllow)
+
+    /// "" or one or two common words of 3+ letters each.
+    private static func isCommonWords(_ s: String) -> Bool {
+        if s.isEmpty || common.contains(s) { return true }
+        let chars = Array(s)
+        guard chars.count >= 6 else { return false }
+        for i in 3...(chars.count - 3) where common.contains(String(chars[..<i])) && common.contains(String(chars[i...])) {
+            return true
+        }
+        return false
+    }
+
+    /// A fused-check slur with only common words around it: "bigXXX", "XXXboy". Not "raccoon".
+    private static func fusedHit(_ joined: String) -> Bool {
+        if fusedAllow.contains(joined) { return false }
+        for t in NameFilterData.fused {
+            var from = joined.startIndex
+            while let r = joined.range(of: t, range: from..<joined.endIndex) {
+                let before = String(joined[..<r.lowerBound])
+                let after = String(joined[r.upperBound...])
+                if !(before.isEmpty && after.isEmpty) && isCommonWords(before) && isCommonWords(after) { return true }
+                from = joined.index(after: r.lowerBound)
+            }
+        }
+        return false
+    }
+
     private static func windows(_ words: [String]) -> [String] {
         var out: [String] = []
         for i in words.indices {
@@ -233,6 +262,7 @@ enum NameFilter {
             if !allow.contains(joined) { candidates.append(joined) }
             for t in wordTerms where candidates.contains(where: { matchesWhole($0, t) }) { return true }
             for t in wholeTerms where matchesWhole(joined, t) { return true }
+            if fusedHit(joined) { return true }
 
             if digits.contains("88") && NameFilterData.context88.contains(where: { joined.contains($0) }) { return true }
         }

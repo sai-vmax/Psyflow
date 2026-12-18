@@ -1,0 +1,8 @@
+# Real words the fused check would otherwise block.
+dykehopper
+dykereeve
+foothot
+phizog
+poltroon
+poltroonism
+vandyke

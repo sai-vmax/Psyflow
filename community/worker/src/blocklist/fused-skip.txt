@@ -1,0 +1,8 @@
+# Word-list slurs left out of the fused check: they sit inside too many ordinary words
+# ("homogeneous", "scrape"), so they keep blocking as whole words only.
+spic
+coon
+squaw
+abo
+homo
+rape
