@@ -122,8 +122,11 @@ final class CohereTranscriber: Transcriber {
         }
         // nil lets the model detect the language from the audio.
         let language: CohereAsrConfig.Language? = nil
-        let result = try await pipe.transcribe(audio: samples, models: models, language: language,
-                                               transcriptMode: transcriptMode)
+        // transcribeLong, not transcribe: one window holds 35 s, and transcribe silently drops anything
+        // past that. Up to 35 s the two are identical; longer audio runs in overlapping 35 s windows
+        // stitched where they agree.
+        let result = try await pipe.transcribeLong(audio: samples, models: models, language: language,
+                                                   transcriptMode: transcriptMode)
         scheduleIdleUnload()
         return TranscriptionResult(text: result.text, processingTime: result.totalSeconds)
     }
