@@ -3,6 +3,16 @@
 Each release has a `## [X.Y.Z]` section. The release workflow copies the section for the tagged
 version into the GitHub release and the in-app update window, so write it for users.
 
+## [Unreleased]
+
+- The speech model now starts without an internet connection. Before, it checked
+  for model updates every time it loaded and failed when it couldn't reach the
+  server, even with every file already on your Mac.
+- Psyflow now downloads the newest speech model files, which transcribe correctly
+  on every Apple chip. The earlier files could produce garbled text on some Macs
+  (for example M2 Pro). If you already have Psyflow, it fetches the missing files
+  once, about 585 MB.
+
 ## [1.0.3]
 
 - Releases are now signed and come with build provenance, so you can check that
