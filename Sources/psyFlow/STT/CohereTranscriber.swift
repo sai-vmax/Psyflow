@@ -39,15 +39,26 @@ final class CohereTranscriber: Transcriber {
     private func load() async {
         if withState({ pipeline != nil }) { return }
         do {
-            onStatus?("Downloading speech model (first run)…")
             let model = CohereAsrConfig.Model.transcribe2Nano
             let repo = model.repo
 
-            // Downloads into the shared FluidAudio cache at <base>/<folderName>. The "base" variant skips
-            // the word-timestamp heads, which are never used.
+            // The shared FluidAudio cache at <base>/<folderName>. The full set has the re-exported encoder
+            // (v3) and decoder (v4) that decode correctly on every Neural Engine (FluidAudio #1242); the
+            // "base" set still names the earlier pair, which some chips turn into garbage. The pipeline
+            // loads the newest files present.
             let base = MLModelConfigurationUtils.defaultModelsDirectory()
-            try await ModelHub.download(repo, to: base, variant: "base")
             let modelDir = base.appendingPathComponent(repo.folderName)
+            let missing = Self.missingFiles(ModelNames.CohereTranscribe.requiredModelsWithWordTimestamps, in: modelDir)
+            if !missing.isEmpty {
+                // Only touch the network when something is missing, so the model loads offline.
+                onStatus?("Downloading speech model…")
+                Log.info("Cohere: fetching \(missing.sorted().joined(separator: ", "))")
+                do {
+                    try await ModelHub.download(repo, to: base)
+                } catch where Self.canLoadFilesOnDisk(in: modelDir) {
+                    Log.warn("Cohere: update failed (\(error.localizedDescription)); using the model files already on disk")
+                }
+            }
 
             let models = try await CoherePipeline.loadModels(
                 encoderDir: modelDir, decoderDir: modelDir, vocabDir: modelDir,
@@ -66,6 +77,21 @@ final class CohereTranscriber: Transcriber {
             UsageCounters.shared.count(.modelDownloadError)
             onStatus?("Speech engine failed to load — see psyflow.log")
         }
+    }
+
+    /// The names in `files` that aren't in `dir`.
+    static func missingFiles(_ files: Set<String>, in dir: URL) -> Set<String> {
+        files.filter { !FileManager.default.fileExists(atPath: dir.appendingPathComponent($0).path) }
+    }
+
+    /// Whether `dir` holds a set the pipeline can load: any encoder, either static decoder and the
+    /// vocabulary. Installs from before the full set have the earlier encoder and the v3 decoder.
+    static func canLoadFilesOnDisk(in dir: URL) -> Bool {
+        typealias N = ModelNames.CohereTranscribe
+        let has = { (name: String) in FileManager.default.fileExists(atPath: dir.appendingPathComponent(name).path) }
+        return [N.encoderV3CompiledFile, N.encoderV2CompiledFile, N.encoderCompiledFile].contains(where: has)
+            && [N.decoderCacheExternalV4CompiledFile, N.decoderCacheExternalV3CompiledFile].contains(where: has)
+            && has(N.vocab)
     }
 
     /// `mode` must be the effective mode (`DictationController.effectiveMode`) so the global Smart

@@ -264,7 +264,7 @@ private final class SetupWindow: NSWindow {
 
 /// The speech model files on disk, as `CohereTranscriber` downloads them.
 enum SpeechModelFiles {
-    static let approxBytes: Int64 = 500_000_000
+    static let approxBytes: Int64 = 585_000_000
 
     static var cached: Bool {
         let dir = MLModelConfigurationUtils.defaultModelsDirectory()

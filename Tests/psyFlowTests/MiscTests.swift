@@ -189,6 +189,50 @@ final class CohereTranscriptModeTests: XCTestCase {
     }
 }
 
+/// Which speech model files are on disk: decides whether loading touches the network at all.
+final class CohereModelFilesTests: XCTestCase {
+    private var dir: URL!
+
+    override func setUpWithError() throws {
+        dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    }
+
+    override func tearDownWithError() throws {
+        try? FileManager.default.removeItem(at: dir)
+    }
+
+    private func touch(_ names: String...) throws {
+        for name in names {
+            try FileManager.default.createDirectory(at: dir.appendingPathComponent(name), withIntermediateDirectories: true)
+        }
+    }
+
+    func testEmptyFolderIsMissingEverythingAndCannotLoad() {
+        let wanted: Set = ["cohere_encoder_v3.mlmodelc", "vocab.json"]
+        XCTAssertEqual(CohereTranscriber.missingFiles(wanted, in: dir), wanted)
+        XCTAssertFalse(CohereTranscriber.canLoadFilesOnDisk(in: dir))
+    }
+
+    func testInstallFromBeforeTheFullSetStillLoads() throws {
+        try touch("cohere_encoder.mlmodelc", "cohere_decoder_cache_external_v3.mlmodelc", "vocab.json")
+        XCTAssertTrue(CohereTranscriber.canLoadFilesOnDisk(in: dir))
+        XCTAssertEqual(CohereTranscriber.missingFiles(["cohere_encoder_v3.mlmodelc", "vocab.json"], in: dir),
+                       ["cohere_encoder_v3.mlmodelc"])
+    }
+
+    func testFullSetLoadsAndNeedsNothing() throws {
+        try touch("cohere_encoder_v3.mlmodelc", "cohere_decoder_cache_external_v4.mlmodelc", "vocab.json")
+        XCTAssertTrue(CohereTranscriber.canLoadFilesOnDisk(in: dir))
+        XCTAssertTrue(CohereTranscriber.missingFiles(["cohere_encoder_v3.mlmodelc", "cohere_decoder_cache_external_v4.mlmodelc"], in: dir).isEmpty)
+    }
+
+    func testEncoderWithoutDecoderCannotLoad() throws {
+        try touch("cohere_encoder_v3.mlmodelc", "vocab.json")
+        XCTAssertFalse(CohereTranscriber.canLoadFilesOnDisk(in: dir))
+    }
+}
+
 
 /// The LLM passes may reformat numbers but never invent or change them.
 final class LLMNumberGuardTests: XCTestCase {
