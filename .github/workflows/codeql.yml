@@ -19,6 +19,8 @@ jobs:
   analyze:
     name: Analyze (${{ matrix.language }})
     runs-on: ${{ matrix.language == 'swift' && 'macos-latest' || 'ubuntu-latest' }}
+    # A starved macOS runner can hang for hours before GitHub drops it; fail it cleanly instead.
+    timeout-minutes: 120
     permissions:
       security-events: write
       actions: read
@@ -38,7 +40,9 @@ jobs:
 
       - name: Build
         if: matrix.language == 'swift'
-        run: swift build
+        # Two compile jobs at a time: the traced build of every dependency runs the hosted runner out
+        # of memory with one job per core, and the runner then loses contact mid-build.
+        run: swift build -j 2
 
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
