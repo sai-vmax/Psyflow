@@ -5,6 +5,8 @@ version into the GitHub release and the in-app update window, so write it for us
 
 ## [Unreleased]
 
+- Dictations longer than 35 seconds are now transcribed in full. Before, anything
+  you said after the 35-second mark was silently left out.
 - The speech model now starts without an internet connection. Before, it checked
   for model updates every time it loaded and failed when it couldn't reach the
   server, even with every file already on your Mac.
