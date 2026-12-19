@@ -234,6 +234,51 @@ final class CohereModelFilesTests: XCTestCase {
 }
 
 
+/// The chat tone pass may change style, but not the casing of names and acronyms or the sentence breaks.
+final class StyleGuardTests: XCTestCase {
+    private let source = "I want to say something, but I'm going to give him the chance to respond to my message "
+        + "before I bring it up again. At the very least, before the whole company goes on PTO, I want to "
+        + "have a call with Chris and him."
+
+    func testNamesAcronymsAndIAreRestored() {
+        let toned = "i want to say something but i'm going to give him the chance, at least before the "
+            + "whole company goes on pto i want to have a call with chris and him"
+        XCTAssertEqual(LlamaCppCleanup.restoreCasing(source: source, output: toned),
+                       "I want to say something but I'm going to give him the chance, at least before the "
+                       + "whole company goes on PTO I want to have a call with Chris and him")
+    }
+
+    func testInnerCapitalsAreRestored() {
+        XCTAssertEqual(LlamaCppCleanup.restoreCasing(source: "my new iPhone and the YouTube demo",
+                                                     output: "my new iphone and the youtube demo"),
+                       "my new iPhone and the YouTube demo")
+    }
+
+    func testWordsTheSourceAlsoLowercasesAreLeftAlone() {
+        // "Apple" mid-sentence and "apple" elsewhere: the casing isn't fixed, so the output's stays.
+        XCTAssertEqual(LlamaCppCleanup.restoreCasing(source: "I bought an apple at the Apple store",
+                                                     output: "i bought an apple at the apple store"),
+                       "I bought an apple at the apple store")
+    }
+
+    func testSentenceStartsAreNotTreatedAsNames() {
+        XCTAssertEqual(LlamaCppCleanup.restoreCasing(source: "Sounds good. Talk soon", output: "sounds good. talk soon"),
+                       "sounds good. talk soon")
+    }
+
+    func testMergingSentencesIsCaught() {
+        let runOn = "i want to say something but i'm going to give him the chance to respond before i bring it "
+            + "up again at least before the whole company goes on pto i want to have a call with chris and him"
+        XCTAssertTrue(LlamaCppCleanup.dropsSentenceBreaks(source: source, output: runOn))
+    }
+
+    func testDroppingOnlyTheTrailingPeriodIsFine() {
+        XCTAssertFalse(LlamaCppCleanup.dropsSentenceBreaks(source: "Got it. See you at 3.5 miles.",
+                                                           output: "got it. see you at 3.5 miles"))
+        XCTAssertFalse(LlamaCppCleanup.dropsSentenceBreaks(source: "Sounds good.", output: "sounds good"))
+    }
+}
+
 /// The LLM passes may reformat numbers but never invent or change them.
 final class LLMNumberGuardTests: XCTestCase {
     func testInventedMinutesAndMeridiemAreCaught() {

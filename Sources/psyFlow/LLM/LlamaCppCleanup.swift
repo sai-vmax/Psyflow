@@ -128,7 +128,15 @@ final class LlamaCppCleanup: Cleanup {
             UsageCounters.shared.count(.llmRejectedGuard)
             return nil
         }
-        return Self.resnap(SpokenNumbers.convert(out), vocabulary: vocabulary)
+        // A casual register can tempt the model into one lowercase run-on: keep the sentences apart.
+        if Self.dropsSentenceBreaks(source: text, output: out) {
+            Log.warn("style cleanup merged sentences — keeping deterministic text")
+            UsageCounters.shared.count(.llmRejectedGuard)
+            return nil
+        }
+        // Names, acronyms and "I" keep the casing the transcript had ("chris" → "Chris", "pto" → "PTO").
+        let cased = Self.restoreCasing(source: text, output: out)
+        return Self.resnap(SpokenNumbers.convert(cased), vocabulary: vocabulary)
     }
 
     /// True when the output has a number the source doesn't ("8 PM" became "8:30 PM") or a different
@@ -164,6 +172,53 @@ final class LlamaCppCleanup: Cleanup {
         return !numbers(output).isSubset(of: src) || !times(output).isSubset(of: times(source))
     }
 
+    /// Puts back the casing of words the transcript cased on purpose: a capital in mid-sentence
+    /// ("Chris"), an acronym ("PTO"), an inner capital ("iPhone") and "I" with its contractions. A word
+    /// the source also writes in lowercase mid-sentence is left alone, since its casing isn't fixed.
+    static func restoreCasing(source: String, output: String) -> String {
+        let src = source as NSString
+        var fixed: [String: String] = [:]
+        var loose = Set<String>()
+        for m in wordToken.matches(in: source, range: NSRange(location: 0, length: src.length)) {
+            let word = src.substring(with: m.range)
+            let key = word.lowercased()
+            let before = src.substring(to: m.range.location).trimmingCharacters(in: .whitespaces)
+            let sentenceStart = before.isEmpty || ".!?\n".contains(before.last!)
+            let letters = word.filter(\.isLetter)
+            let isI = key == "i" || key.hasPrefix("i'") || key.hasPrefix("i’")
+            let acronym = letters.count >= 2 && letters.allSatisfy(\.isUppercase)
+            let innerCap = letters.dropFirst().contains(where: \.isUppercase)
+            let name = !sentenceStart && (letters.first?.isUppercase ?? false)
+            if isI || acronym || innerCap || name {
+                fixed[key] = word
+            } else if !sentenceStart && letters.first?.isLowercase == true {
+                loose.insert(key)
+            }
+        }
+        for key in loose { fixed[key] = nil }
+        guard !fixed.isEmpty else { return output }
+        let out = NSMutableString(string: output)
+        for m in wordToken.matches(in: output, range: NSRange(location: 0, length: out.length)).reversed() {
+            let word = out.substring(with: m.range)
+            if let want = fixed[word.lowercased()], want != word { out.replaceCharacters(in: m.range, with: want) }
+        }
+        return out as String
+    }
+
+    /// True when the output drops most of the sentence breaks inside the source, turning several
+    /// sentences into one run-on. A trailing period or question mark doesn't count.
+    static func dropsSentenceBreaks(source: String, output: String) -> Bool {
+        func inner(_ s: String) -> Int {
+            let t = s.trimmingCharacters(in: .whitespacesAndNewlines) as NSString
+            return sentenceBreak.numberOfMatches(in: t as String, range: NSRange(location: 0, length: t.length))
+        }
+        let before = inner(source)
+        return before > 0 && inner(output) * 2 < before
+    }
+
+    private static let wordToken = try! NSRegularExpression(pattern: #"[\p{L}\p{N}]+(?:['’][\p{L}]+)*"#)
+    /// ".", "!" or "?" followed by whitespace: a break between sentences, not a decimal point or the end.
+    private static let sentenceBreak = try! NSRegularExpression(pattern: #"[.!?]+(?=\s)"#)
     private static let digitRun = try! NSRegularExpression(pattern: #"\d+"#)
     /// "8 PM", "8:30 pm", "10:15 a.m." or a bare "8:30".
     private static let clockTime = try! NSRegularExpression(
