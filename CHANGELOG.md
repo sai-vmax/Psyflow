@@ -3,7 +3,7 @@
 Each release has a `## [X.Y.Z]` section. The release workflow copies the section for the tagged
 version into the GitHub release and the in-app update window, so write it for users.
 
-## [Unreleased]
+## [1.0.4]
 
 - Dictations longer than 35 seconds are now transcribed in full. Before, anything
   you said after the 35-second mark was silently left out.
