@@ -30,8 +30,8 @@ version into the GitHub release and the in-app update window, so write it for us
 - Each release now comes with a software bill of materials (Psyflow-X.Y.Z.spdx.json),
   signed against the download like the build provenance.
 - Published benchmarks: across 6,485 public test clips Psyflow made fewer errors than
-  OpenAI, Deepgram and Apple, and 29% fewer than Wispr Flow on the same clips. See
-  BENCHMARKS.md.
+  OpenAI, Deepgram and Apple, and its speech recognition is level with Wispr Flow's on the
+  clips Wispr Flow could be tested on. See BENCHMARKS.md.
 
 ## [1.0.5]
 

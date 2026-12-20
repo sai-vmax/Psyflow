@@ -33,7 +33,7 @@
           box-shadow: 0 30px 70px rgba(0,0,0,.5); display: flex; flex-direction: column; gap: 14px; }
   .label { font-size: 14px; font-weight: 600; letter-spacing: 1.4px; text-transform: uppercase; color: #8b8b94; }
   .sub { font-size: 15px; color: #8b8b94; margin-top: -8px; }
-  .row { display: grid; grid-template-columns: 150px 1fr 66px; align-items: center; gap: 12px; }
+  .row { display: grid; grid-template-columns: 150px 1fr 80px; align-items: center; gap: 12px; }
   .name { font-size: 18px; font-weight: 600; color: #d6d6dc; line-height: 1.15; }
   .name small { display: block; font-size: 13px; font-weight: 500; color: #7c7c85; }
   .track { height: 18px; border-radius: 9px; background: rgba(255,255,255,.05); }
@@ -46,6 +46,7 @@
   .stat { flex: 1; border-radius: 14px; padding: 12px 14px; background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.08); }
   .stat b { display: block; font-size: 22px; letter-spacing: -.4px; }
   .stat span { font-size: 13px; color: #8b8b94; }
+  .tie { font-size: 15px; color: #b8b8c0; font-style: italic; }
   .note { font-size: 12px; color: #7c7c85; margin-top: -2px; }
   .card { gap: 11px !important; }
 </style>
@@ -57,7 +58,7 @@
   </svg>
   <div class="left">
     <div class="brand"><img src="icon-1024.png"><h1>Psyflow</h1></div>
-    <div class="tagline">Zero trust dictation.<span>Beats Wispr Flow, OpenAI and Deepgram, on your Mac.</span></div>
+    <div class="tagline">Zero trust dictation.<span>Beats OpenAI, Deepgram and Apple, on your Mac.</span></div>
     <div class="chips">
       <div class="chip">Your voice never leaves your Mac</div>
       <div class="chip">Works offline</div>
@@ -66,21 +67,22 @@
     </div>
   </div>
   <div class="card">
-    <div class="label">Word error rate · same public test clips*</div>
+    <div class="label">Word error rate · 6,485 public test clips</div>
     <div class="sub">Lower is better. LibriSpeech and Earnings-22.</div>
-    <!-- bar width = WER / 9.6 -->
-    <div class="row"><div class="name">ElevenLabs<small>cloud</small></div><div class="track"><div class="bar" style="width:59.0%"></div></div><div class="val">5.66%</div></div>
-    <div class="row me"><div class="name">Psyflow<small>on your Mac</small></div><div class="track"><div class="bar" style="width:67.0%"></div></div><div class="val">6.43%</div></div>
-    <div class="row"><div class="name">OpenAI<small>cloud</small></div><div class="track"><div class="bar" style="width:69.8%"></div></div><div class="val">6.70%</div></div>
-    <div class="row"><div class="name">Deepgram<small>cloud</small></div><div class="track"><div class="bar" style="width:77.7%"></div></div><div class="val">7.46%</div></div>
-    <div class="row"><div class="name">Apple<small>on your Mac</small></div><div class="track"><div class="bar" style="width:84.7%"></div></div><div class="val">8.13%</div></div>
-    <div class="row"><div class="name">Wispr Flow<small>app, cloud</small></div><div class="track"><div class="bar" style="width:93.6%"></div></div><div class="val">8.99%</div></div>
+    <!-- bar width = WER / 14 -->
+    <div class="row"><div class="name">ElevenLabs<small>cloud</small></div><div class="track"><div class="bar" style="width:23.9%"></div></div><div class="val">3.35%</div></div>
+    <div class="row me"><div class="name">Psyflow<small>on your Mac</small></div><div class="track"><div class="bar" style="width:28.1%"></div></div><div class="val">3.93%</div></div>
+    <div class="row"><div class="name">OpenAI<small>cloud</small></div><div class="track"><div class="bar" style="width:30.2%"></div></div><div class="val">4.23%</div></div>
+    <div class="row"><div class="name">Apple<small>newest engine</small></div><div class="track"><div class="bar" style="width:33.9%"></div></div><div class="val">4.75%</div></div>
+    <div class="row"><div class="name">Deepgram<small>cloud</small></div><div class="track"><div class="bar" style="width:37.2%"></div></div><div class="val">5.21%</div></div>
+    <div class="row"><div class="name">Apple Dictation<small>built-in</small></div><div class="track"><div class="bar" style="width:96.1%"></div></div><div class="val">13.46%</div></div>
+    <div class="row"><div class="name">Wispr Flow*<small>app, cloud</small></div><div class="tie">Tied with Psyflow on recognition</div><div class="val"></div></div>
     <div class="foot">
       <div class="stat"><b>~130 ms</b><span>to transcribe, on your Mac</span></div>
-      <div class="stat"><b>29% fewer</b><span>errors than Wispr Flow</span></div>
+      <div class="stat"><b>~4× faster</b><span>than the cloud services</span></div>
       <div class="stat"><b>0 bytes</b><span>of your voice sent</span></div>
     </div>
-    <div class="note">* 105 clips, all engines on the same audio; Wispr Flow's free plan capped the test. Full 6,485-clip results: BENCHMARKS.md</div>
+    <div class="note">* Tested in its app on 105 of the clips (no file API): 6.0% vs Psyflow 6.4%, within the margin of error.</div>
   </div>
 </body>
 </html>

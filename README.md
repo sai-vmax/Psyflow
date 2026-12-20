@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="design/banner.png" alt="Psyflow: zero trust dictation. Beats Wispr Flow, OpenAI and Deepgram, on your Mac. Word error rate on the same public test clips: ElevenLabs 5.66%, Psyflow 6.43%, OpenAI 6.70%, Deepgram 7.46%, Apple 8.13%, Wispr Flow 8.99%." width="100%">
+  <img src="design/banner.png" alt="Psyflow: zero trust dictation. Beats OpenAI, Deepgram and Apple, on your Mac. Word error rate on 6,485 public test clips: ElevenLabs 3.35%, Psyflow 3.93%, OpenAI 4.23%, Apple 4.75%, Deepgram 5.21%, Apple Dictation 13.46%. Wispr Flow tied with Psyflow on recognition." width="100%">
 </p>
 
 <p align="center">
@@ -12,8 +12,8 @@
 
 **Psyflow is zero trust dictation at cloud-grade accuracy, on your Mac.**
 
-**It beats Wispr Flow, OpenAI and Deepgram on accuracy, transcribes in about 130 ms,
-and your voice never leaves your Mac.**
+**It beats OpenAI, Deepgram and Apple on accuracy, matches Wispr Flow, transcribes in about
+130 ms, and your voice never leaves your Mac.**
 
 <sub>Tested December 2026 on 6,485 public speech clips from three standard test sets (105 of them
 for Wispr Flow, as many as its free plan allowed), one run per engine on a Mac Studio: over
@@ -22,10 +22,11 @@ for Wispr Flow, as many as its free plan allowed), one run per engine on a Mac S
 Hold a key, talk, let go, and clean, punctuated text appears in whatever app
 you're typing in. Speech recognition and cleanup both run on your Mac's Neural
 Engine, so your voice never reaches us, a cloud provider or anyone else. On public
-tests Psyflow made fewer errors than Wispr Flow (29% fewer on the same clips),
-Deepgram Nova-3 (25% fewer), Apple's newest on-device engine (17% fewer) and OpenAI's
-gpt-transcribe (7% fewer), across 6,485 clips. Only ElevenLabs' newest cloud model
-scored higher. And it's about 4× faster than the cloud, because nothing has to
+tests across 6,485 clips Psyflow made fewer errors than Deepgram Nova-3 (25% fewer),
+Apple's newest on-device engine (17% fewer) and OpenAI's gpt-transcribe (7% fewer), and
+less than a third of the errors of Apple's built-in Dictation. Only ElevenLabs' newest
+cloud model scored higher, and Wispr Flow's speech recognition tied with Psyflow's on the
+clips it could be tested on. And it's about 4× faster than the cloud, because nothing has to
 travel. ([Benchmarks](#benchmarks))
 
 **And dictation should be free.** Most dictation and speech-to-text apps run on a
@@ -38,8 +39,8 @@ and the code is open under the GPL so it stays that way.
 - **Zero trust by design.** Audio and text stay on your Mac. No account, no server,
   nobody to trust but you. Works offline after a one-time model download.
   ([How](#zero-trust-dictation))
-- **Frontier-grade accuracy.** Fewer errors than Wispr Flow, OpenAI, Deepgram and
-  Apple across 6,485 public test clips. ([Benchmarks](#benchmarks))
+- **Frontier-grade accuracy.** Fewer errors than OpenAI, Deepgram and Apple across 6,485
+  public test clips, and level with Wispr Flow. ([Benchmarks](#benchmarks))
 - **Cleans up as you speak.** Removes "um" and "uh", stutters and false starts,
   and resolves corrections: *"Monday at 6, wait, no, at 9:30 PM"* becomes
   *"Monday at 9:30 PM"*.
@@ -135,13 +136,13 @@ their APIs on December 20, 2026.
 | Deepgram Nova-3 (cloud) | 12.7% | 2.58% | 5.43% | ~515 ms |
 | OpenAI gpt-transcribe (cloud) | 13.4% | 1.72% | 3.81% | ~545 ms |
 | Apple SpeechAnalyzer (on your Mac) | 15.5% | 1.83% | 4.23% | ~140 ms |
-| Apple Dictation engine (on your Mac) | 26.8% | 7.78% | 14.87% | ~250 ms |
-| Wispr Flow\* (app, cloud) | 19.5%\* | 2.33%\* | 4.66%\* | ~560 ms\* |
+| Apple Dictation, built in (on your Mac) | 26.8% | 7.78% | 14.87% | ~250 ms |
+| Wispr Flow\* (app, cloud) | 13.8%\* | 1.30%\* | 2.62%\* | ~560 ms\* |
 
 \* Wispr Flow has no file API and its free plan's weekly limit stopped the test at 105 clips
-(35 per set), so its numbers come from that subset. On those same clips Psyflow scored
-13.3%, 1.82% and 3.94%. Wispr Flow's time runs from key release to pasted text, cloud
-trip included. Details [below](#benchmarks) and in [BENCHMARKS.md](BENCHMARKS.md).
+(35 per set), so its numbers come from that subset: its speech recognition before its AI
+rewrite. On those same clips Psyflow scored 13.3%, 1.82% and 3.94%, a statistical tie
+overall. Wispr Flow's time runs from key release to pasted text, cloud trip included. Details [below](#benchmarks) and in [BENCHMARKS.md](BENCHMARKS.md).
 
 - **Real earnings calls** is Earnings-22: 926 clips of company earnings calls, with
   accents, figures and financial terms. It's the closest of the three to everyday
@@ -151,19 +152,19 @@ trip included. Details [below](#benchmarks) and in [BENCHMARKS.md](BENCHMARKS.md
 - **Time per clip** runs from handing over the whole clip to getting the final
   text. For the cloud services it includes the internet round trip from the test
   Mac, so yours depends on your connection.
-**Against Wispr Flow.** Wispr Flow has no file API, so it was tested as an app:
-each clip played into its microphone, push-to-talk held, and the pasted text
-captured. Its free plan's weekly word limit allowed 105 clips (35 from each set).
-On those same clips:
+**Against Wispr Flow.** Wispr Flow has no file API, so it was tested as an app: each clip
+played into its microphone, push-to-talk held, and its output captured. Its free plan's
+weekly word limit allowed 105 clips (35 from each set). On those same clips:
 
 | | All 105 clips | Real earnings calls (35) |
 |---|---|---|
-| **Psyflow** | **6.4%** | **13.3%** |
-| Wispr Flow (default settings) | 9.0% | 19.5% |
+| Psyflow | 6.4% | 13.3% |
+| Wispr Flow, speech recognition | 6.0% | 13.8% |
+| Wispr Flow, final text after its AI rewrite | 9.0% | 19.5% |
 
-Wispr Flow's text strayed from what was said about 40% more often. Most of the gap
-comes from its AI cleanup rewording sentences and dropping phrases that were
-spoken. Psyflow keeps your words. From key release to pasted text Wispr Flow took
+Wispr Flow's speech recognition and Psyflow's are level: the gap is inside the margin of
+error. Its AI cleanup then rewords sentences and drops phrases that were spoken, so the text
+it pastes differed from what was said more often. From key release to pasted text it took
 0.56 s (median), including its trip to the cloud.
 
 - Both sides are normalized with OpenAI Whisper's English text normalizer, errors
@@ -201,7 +202,7 @@ compliance or security team decides how it fits your obligations.
 |---|---|---|---|---|
 | Price | **Free** | Pro&nbsp;$15/mo | Pro&nbsp;from&nbsp;$8.49/mo | Free |
 | Free-tier&nbsp;limit | **None** | Weekly&nbsp;word&nbsp;cap | Pro&nbsp;features&nbsp;locked | None |
-| Word&nbsp;error&nbsp;rate¹ | **6.4%** | 9.0% | Not&nbsp;tested | Not&nbsp;tested |
+| Word&nbsp;error&nbsp;rate¹ | **6.4%** | 6.0% | Not&nbsp;tested | Not&nbsp;tested |
 | Open&nbsp;source | **✓&nbsp;GPL‑3.0** | ✗ | ✗ | ✓&nbsp;MIT |
 | Account&nbsp;needed | **✗** | ✓ | For&nbsp;Pro | ✗ |
 | Speech&nbsp;recognition | **On&nbsp;your&nbsp;Mac** | Cloud&nbsp;only | Mac&nbsp;or&nbsp;cloud | On&nbsp;your&nbsp;Mac |
@@ -225,7 +226,8 @@ compliance or security team decides how it fits your obligations.
 | Press&nbsp;Enter&nbsp;after | Voice&nbsp;or&nbsp;auto | Voice&nbsp;(Pro,&nbsp;beta) | Hold&nbsp;Shift | Auto&nbsp;setting |
 | Bluetooth-safe&nbsp;mic | Priority&nbsp;list | Built-in&nbsp;mic&nbsp;option | Mic&nbsp;priority | AirPods&nbsp;mode&nbsp;(beta) |
 
-¹ On the same 105 public test clips; see [Benchmarks](#benchmarks).
+¹ Speech recognition on the same 105 public test clips, a statistical tie; Wispr Flow's
+pasted text, after its AI rewrite, scored 9.0%. See [Benchmarks](#benchmarks).
 
 Checked December 18, 2026 against each app's own pricing page, docs or source code
 ([sources](#comparison-sources)). Spotted something out of date? Please open an issue.
