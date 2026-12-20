@@ -3,7 +3,7 @@
 Each release has a `## [X.Y.Z]` section. The release workflow copies the section for the tagged
 version into the GitHub release and the in-app update window, so write it for users.
 
-## [Unreleased]
+## [1.0.8]
 
 - Activity shows the last 7 days instead of the calendar week, which on a Sunday held only
   today and so matched "today". The leaderboard's week range is labeled "Last 7 days", which is
