@@ -74,7 +74,10 @@ struct MainView: View {
                     DashboardView(snapshot: model.stats, leaderboardRank: rank,
                                   onOpenLeaderboard: { model.pane = .leaderboard })
                         .navigationTitle("Activity")
-                        .task { rank = await LeaderboardClient.shared.myRankSummary() }
+                        .task {
+                            await LeaderboardClient.shared.refreshBeforeViewing()
+                            rank = await LeaderboardClient.shared.myRankSummary()
+                        }
                 case .leaderboard: LeaderboardView()
                 case .modes:      modesPane
                 case .dictionary: dictionaryPane

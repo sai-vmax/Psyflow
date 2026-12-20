@@ -42,7 +42,8 @@ Sources/psyFlow/UI/PrivacySettingsSection.swift Settings section and the usage-s
 
 ### Leaderboard
 
-At most once an hour while joined, and only when something changed:
+While joined, a couple of minutes after dictation stops (no later than 10 minutes into a long
+stretch, and right before the Leaderboard or Activity page loads), only when something changed:
 
 ```json
 {
@@ -77,7 +78,7 @@ At most once an hour while joined, and only when something changed:
   yet (the same rule as the Activity page).
 - `chip`: only when "Show my Mac's chip" is on (the default when joining; changeable from
   the pane's menu). Same detection as usage stats (`UsageCounters.chip(fromBrand:)`).
-  Turning it off removes the badge with the next update, within the hour.
+  Turning it off removes the badge with the next update, within a minute.
 
 Joining sends `{installId, displayName}` to `/v1/name`. The join form checks names with
 `/v1/name/check?name=...`, which carries no ID.
@@ -121,7 +122,7 @@ All bodies are JSON. POST and DELETE need `Content-Type: application/json`.
 | --- | --- |
 | `POST /v1/name` `{installId, displayName}` | Join. 422 `length`/`chars`/`dashes`/`letter`/`blocked`; 409 `taken` with a free `suggestion`, or `already_set`; 403 `banned`. |
 | `GET /v1/name/check?name=` | `{available}` or `{available: false, code, suggestion?}`. |
-| `POST /v1/report` | Leaderboard report above. 429 within an hour of the last one (backfill batches: 30 an hour); 403 if banned. Reply says how many days were kept and dropped. |
+| `POST /v1/report` | Leaderboard report above. 429 within a minute of the last one, with `retryAfter` in seconds (backfill batches: 30 an hour); 403 if banned. Reply says how many days were kept and dropped. |
 | `GET /v1/leaderboard?range=&sort=&chip=&tier=` | Public, cached 5 min. `range` today, week, month or all; `sort` words, wpm, streak or time (wpm and streak only for month and all, 400 otherwise; time for every range). Entries include `minutesSaved` for the range. Optional `chip=M3` and `tier=base\|Pro\|Max\|Ultra`; ranks are within the filter. Top 100, `total` ranked, each entry's `chip` (or null) and `badge` (only when set), and `chips` (families and tiers on the board, for the filter). |
 | `GET /v1/me?installId=&range=&sort=&chip=&tier=` | Your rank and `total` for that board, `minutesSaved`, your `chip`, `badge` when set, `wpmTopPercent` among everyone ranked by speed, and `historyImport` / `historyComplete` (the app re-sends its history once when import is granted and not complete). Not cached. |
 | `DELETE /v1/me` `{installId}` | Leave: deletes the leaderboard rows. |
@@ -132,14 +133,16 @@ All bodies are JSON. POST and DELETE need `Content-Type: application/json`.
 | `POST /v1/admin/moderate` | Owner only: remove-name, ban, unban, badge or history (see below). |
 
 Leaderboard ranges: Today is each person's own local today (the latest day their app
-reported, if no older than yesterday UTC). Week and month are the last 7 and 30 days. All
+reported, if no older than yesterday UTC). Week and month are the last 7 and 30 days of
+each person's own calendar, ending on that same local date (or the UTC date if it's stale). All
 time is a running total per install of words and of minutes saved, always equal to the sum
 of its daily rows. Leaderboard daily rows are kept for good: they're the ledger that makes a
 re-sent day replace rather than add. A streak counts only if reported today or yesterday.
 Ties share a rank.
 
 Platform ranges: "Today" and "This week" are UTC days and the ISO week (from Monday). People
-report at most hourly, so today's figures trail by up to an hour plus the 5-minute cache.
+share usage stats at most hourly, so today's figures trail by up to an hour plus the
+5-minute cache.
 
 Subscription cost avoided, same rule as `StatsStore.paidMonths`: each Monday-to-Sunday week
 over 2,000 words earns $12 for the month its Sunday falls in. The server recomputes the
@@ -210,7 +213,7 @@ No filter is complete. The owner can also remove names by hand (below).
   plain `Psyflow` user agent.
 - Leaderboard rows: install ID, display name, chip if shown, per-day words for the last 40
   days, the all-time word total, latest speed and streak, the app's last local date, the
-  time of the last report (for the hourly limit) and the day the row was created.
+  time of the last report (for the one-a-minute limit) and the day the row was created.
 - Usage rows: the validated tree per usage ID per day, kept 400 days. Kept for good: per-ID
   running totals (words, dictations, minutes saved, tokens, cloud cost, latest wpm, first
   and last day), per-day platform totals, and earned subscription months.

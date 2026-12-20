@@ -36,7 +36,11 @@ export const LIMITS = {
   // /v1/platform stays empty until this many IDs have shared usage stats, so one person's
   // numbers are never shown on their own.
   platformMinPeople: 10,
-  reportIntervalSec: 3600,
+  // Leaderboard reports: at most one a minute, so the board follows dictation closely.
+  reportGapSec: 60,
+  // Backfill batches are counted per hour; usage stats stay hourly.
+  backfillWindowSec: 3600,
+  usageIntervalSec: 3600,
   maxBodyBytes: 8192,
   maxReportBodyBytes: 65536,
   nameMin: 3,

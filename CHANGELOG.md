@@ -9,6 +9,12 @@ version into the GitHub release and the in-app update window, so write it for us
   today and so matched "today". The leaderboard's week range is labeled "Last 7 days", which is
   what it always counted.
 
+- The leaderboard keeps up with you: your numbers go out a couple of minutes after you stop
+  dictating (and before the Leaderboard or Activity page loads) instead of at most once an hour.
+  The 7- and 30-day ranges follow your own calendar, so evenings in the Americas no longer drop
+  the oldest day, and "This month" is labeled "Last 30 days", which is what it counts. Time saved
+  on Activity adds up day by day, so it matches the leaderboard exactly.
+
 - "Scratch that", "never mind", "forget that" and "cancel that" now drop the sentence they cancel
   without AI cleanup, so it works on every Mac. AI cleanup can no longer delete words when no
   correction was spoken, or drop a lone "actually", and stray quotes around its reply are removed.

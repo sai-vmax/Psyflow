@@ -44,6 +44,21 @@ final class StatsTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(s.currentStreakDays, 1)
     }
 
+    func testTimeSavedAddsUpDayByDay() {
+        // Day 1 saves 10 min (500 words, 2.5 min speaking); day 2 speaks longer than typing
+        // would take and counts as zero, not minus.
+        let cal = Calendar.current
+        let d1 = cal.date(byAdding: .day, value: -1, to: cal.startOfDay(for: Date()))!.addingTimeInterval(3600)
+        let d2 = cal.startOfDay(for: Date()).addingTimeInterval(3600)
+        func r(_ t: Date, _ words: Int, _ audio: Double) -> DictationRecord {
+            DictationRecord(timestamp: t, appBundleID: nil, appName: nil, modeKey: "x", words: words, characters: words * 5,
+                            audioSeconds: audio, processingSeconds: 0)
+        }
+        let recs = [r(d1, 500, 150), r(d2, 10, 600)]
+        XCTAssertEqual(StatsStore.timeSavedByDay(recs), 10, accuracy: 1e-9)
+        XCTAssertEqual(StatsStore.timeSaved(recs), 0.25, accuracy: 1e-9, "one floor over both days")
+    }
+
     func testPersistsAcrossReload() {
         let (s, url) = tempStore(); defer { try? FileManager.default.removeItem(at: url) }
         seed(s)

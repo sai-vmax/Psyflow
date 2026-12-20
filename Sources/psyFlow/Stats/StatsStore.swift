@@ -77,8 +77,9 @@ final class StatsStore {
     var estimatedCostSaved: Double { Self.costSaved(tokens: localTokens) }
     static func costSaved(tokens: Int) -> Double { Double(tokens) / 1_000_000.0 * cloudPricePerMTokens }
 
-    /// All-time minutes saved versus typing at `typingWPM`, minus time spent speaking.
-    var timeSavedMinutes: Double { Self.timeSaved(records) }
+    /// All-time minutes saved versus typing at `typingWPM`, minus time spent speaking, added
+    /// up day by day like the leaderboard.
+    var timeSavedMinutes: Double { Self.timeSavedByDay(records) }
 
     var timeSavedMinutesToday: Double {
         let start = Calendar.current.startOfDay(for: Date())
@@ -106,12 +107,20 @@ final class StatsStore {
 
     var subscriptionSavedUSD: Double { Double(paidMonths.count) * Self.paidPlanMonthlyUSD }
 
-    func timeSavedMinutes(since: Date) -> Double { Self.timeSaved(records.filter { $0.timestamp >= since }) }
+    func timeSavedMinutes(since: Date) -> Double { Self.timeSavedByDay(records.filter { $0.timestamp >= since }) }
 
+    /// One day's (or one batch's) minutes saved. Never below zero.
     static func timeSaved(_ recs: [DictationRecord]) -> Double {
         let words = recs.reduce(0) { $0 + $1.words }
         let audio = recs.reduce(0) { $0 + $1.audioSeconds }
         return max(0, Double(words) / typingWPM - audio / 60.0)
+    }
+
+    /// Minutes saved per local day, each day floored at zero, then added up: the same total the
+    /// leaderboard gets from its daily figures. (Floored once over a long span, a day of slow
+    /// speech would eat into other days' savings.)
+    static func timeSavedByDay(_ recs: [DictationRecord], calendar: Calendar = .current) -> Double {
+        Dictionary(grouping: recs) { calendar.startOfDay(for: $0.timestamp) }.values.reduce(0) { $0 + timeSaved($1) }
     }
 
     func words(since: Date) -> Int { records.filter { $0.timestamp >= since }.reduce(0) { $0 + $1.words } }

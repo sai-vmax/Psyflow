@@ -381,9 +381,12 @@ if (sqlite) {
     assert.equal(row.local_today, '2026-12-18');
   });
 
-  await test('one report per hour', async () => {
-    clock += 10 * 60 * 1000;
-    assert.equal((await call('POST', '/v1/report', report())).status, 429);
+  await test('one report a minute, with the wait in the reply', async () => {
+    clock += 30 * 1000;
+    const res = await call('POST', '/v1/report', report());
+    assert.equal(res.status, 429);
+    assert.equal((await res.json()).retryAfter, 30);
+    assert.equal(res.headers.get('retry-after'), '30');
   });
 
   await test('re-sending absolute day values replaces them and keeps the total right', async () => {
@@ -801,6 +804,28 @@ if (sqlite) {
     } finally {
       globalThis.fetch = realFetch;
     }
+  });
+
+  await test('7-day window ends on the install\'s local date, so evenings west of UTC keep the oldest day', async () => {
+    const saved = clock;
+    // 2026-12-21 01:00 UTC is still 2026-12-20 in New York.
+    clock = Date.UTC(2026, 11, 21, 1, 0, 0);
+    const id = 'aaaa0000-bbbb-4ccc-8ddd-000000000009';
+    assert.equal((await call('POST', '/v1/name', { installId: id, displayName: 'West-Coast' })).status, 200);
+    const days = ['2026-12-13', '2026-12-14', '2026-12-17', '2026-12-20'].map((day) => ({ day, words: 100 }));
+    assert.equal((await call('POST', '/v1/report', report({ installId: id, displayName: 'West-Coast', days }))).status, 200);
+    const uncached = (await import(`./src/worker.mjs?evening=${Date.now()}`)).default;
+    const me = async (range) => (await (await uncached.fetch(new Request(
+      `https://example.test/v1/me?installId=${id}&range=${range}&sort=words`), env, {})).json()).words;
+    assert.equal(await me('week'), 300, 'Dec 14..20 locally, not Dec 15..21 UTC');
+    assert.equal(await me('month'), 400);
+    // A stale local date falls back to the server's date.
+    clock = Date.UTC(2026, 11, 26, 12, 0, 0);
+    const later = (await import(`./src/worker.mjs?stale=${Date.now()}`)).default;
+    const week = (await (await later.fetch(new Request(
+      `https://example.test/v1/me?installId=${id}&range=week&sort=words`), env, {})).json()).words;
+    assert.equal(week, 100, 'Dec 20..26 only');
+    clock = saved;
   });
 
   Date.now = realNow;

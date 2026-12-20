@@ -32,7 +32,7 @@ struct LeaderboardView: View {
         .sheet(isPresented: $showJoin) { LeaderboardJoinSheet(client: client) }
         .sheet(isPresented: $showShared) {
             SharedJSONSheet(title: "What the leaderboard gets",
-                            detail: "Sent at most once an hour, only when something changed.",
+                            detail: "Sent a couple of minutes after you dictate, only when something changed.",
                             json: client.previewJSON())
         }
         .alert("Leave the leaderboard?", isPresented: $confirmLeave) {
@@ -140,6 +140,7 @@ struct LeaderboardView: View {
             }
         }
         .task(id: "\(range.rawValue)/\(sort.rawValue)/\(chipFilter?.query ?? "")") {
+            await client.refreshBeforeViewing()
             await client.load(range: range, sort: sort, chip: chipFilter)
         }
     }

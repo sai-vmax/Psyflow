@@ -96,7 +96,7 @@ enum LeaderboardRange: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .today: return "Today"
         case .week: return "Last 7 days"
-        case .month: return "This month"
+        case .month: return "Last 30 days"
         case .all: return "All time"
         }
     }
@@ -104,7 +104,7 @@ enum LeaderboardRange: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .today: return "Today"
         case .week: return "7 days"
-        case .month: return "Month"
+        case .month: return "30 days"
         case .all: return "All time"
         }
     }
@@ -173,9 +173,9 @@ enum JoinResult: Equatable {
 
 /// The opt-in public leaderboard. Off until the person joins under a display name.
 ///
-/// While joined, at most once an hour and only when something changed, the app sends its
-/// word count for each local day since the last report (absolute values, today included),
-/// its current speaking speed and its day streak. No text, app names, modes or times.
+/// While joined, a couple of minutes after you stop dictating (at most once a minute, and only
+/// when something changed), the app sends its word count for each local day since the last
+/// report (absolute values, today included), its current speaking speed and its day streak. No text, app names, modes or times.
 /// Its random ID is separate from the usage-stats ID and never sent with it.
 @MainActor
 final class LeaderboardClient: ObservableObject {
@@ -191,7 +191,14 @@ final class LeaderboardClient: ObservableObject {
     nonisolated static let maxDaysPerReport = 400
     /// Days before joining the server keeps (unless the owner allows the whole history).
     nonisolated static let joinWindowDays = 30
-    nonisolated static let reportInterval: TimeInterval = 3600
+    /// Never two ordinary reports closer than this; the server allows one a minute.
+    nonisolated static let minReportGap: TimeInterval = 60
+    /// A report goes out this long after the last dictation, so a burst of dictations is one report...
+    nonisolated static let settleDelay: TimeInterval = 120
+    /// ...but no later than this after the first unreported one, during long stretches of dictation.
+    nonisolated static let maxReportDelay: TimeInterval = 600
+    /// Background check for what dictation doesn't trigger: a new day, a failed send.
+    nonisolated static let fallbackInterval: TimeInterval = 900
 
     enum Keys {
         static let installId = "leaderboard.installId"
@@ -206,6 +213,8 @@ final class LeaderboardClient: ObservableObject {
         static let backfillDone = "leaderboard.backfillDone"
         /// Last day of the most recent backfill batch, so an interrupted backfill resumes.
         static let backfillCursor = "leaderboard.backfillCursor"
+        /// The server asked to wait until then (429).
+        static let retryAt = "leaderboard.retryAt"
     }
 
     @Published private(set) var displayName: String?
@@ -239,6 +248,8 @@ final class LeaderboardClient: ObservableObject {
     private let now: () -> Date
     private var records: () -> [DictationRecord] = { [] }
     private var timer: Timer?
+    private var pending: Task<Void, Never>?
+    private var firstUnreportedAt: Date?
 
     init(baseURL: String = SharingServer.baseURL,
          defaults: UserDefaults = .standard,
@@ -277,22 +288,49 @@ final class LeaderboardClient: ObservableObject {
                            badge: isJoined ? badge : nil)
     }
 
-    /// Shows or hides the chip badge. Takes effect with the next update, within the hour.
+    /// Shows or hides the chip badge. Takes effect with the next update, within a minute.
     func setShowChip(_ on: Bool) async {
         defaults.set(on, forKey: Keys.showChip)
         showChip = on
         await reportIfDue()
     }
 
-    /// Call once at launch. Checks hourly whether there's anything new to report.
-    /// Sends nothing unless joined.
+    /// Call once at launch. Reports follow dictation (`dictationLogged`), with a check every
+    /// 15 minutes for anything else. Sends nothing unless joined.
     func attach(stats: StatsStore) {
         attach { [weak stats] in stats?.records ?? [] }
         timer?.invalidate()
-        timer = Timer.scheduledTimer(withTimeInterval: Self.reportInterval, repeats: true) { [weak self] _ in
+        timer = Timer.scheduledTimer(withTimeInterval: Self.fallbackInterval, repeats: true) { [weak self] _ in
             Task { @MainActor in await self?.reportIfDue() }
         }
         Task { await reportIfDue() }
+    }
+
+    /// After each saved dictation: report once dictation settles, or after `maxReportDelay`
+    /// of steady dictation.
+    func dictationLogged() {
+        guard isJoined, !removed else { return }
+        let start = firstUnreportedAt ?? now()
+        firstUnreportedAt = start
+        let delay = Self.reportDelay(firstUnreported: start, now: now())
+        pending?.cancel()
+        pending = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+            guard !Task.isCancelled else { return }
+            await self?.reportIfDue()
+        }
+    }
+
+    /// Seconds to wait before reporting: `settleDelay`, cut short so the report goes out no
+    /// later than `maxReportDelay` after the first unreported dictation.
+    nonisolated static func reportDelay(firstUnreported: Date, now: Date) -> TimeInterval {
+        max(0, min(settleDelay, maxReportDelay - now.timeIntervalSince(firstUnreported)))
+    }
+
+    /// Before showing the board or the rank: send what's new, so this Mac's row is current.
+    func refreshBeforeViewing() async {
+        pending?.cancel()
+        await reportIfDue()
     }
 
     func attach(records: @escaping () -> [DictationRecord]) {
@@ -390,7 +428,7 @@ final class LeaderboardClient: ObservableObject {
 
     private func clearLocal() {
         for k in [Keys.installId, Keys.displayName, Keys.lastReportDay, Keys.lastSentPayload, Keys.lastSentAt, Keys.removed,
-                  Keys.showChip, Keys.badge, Keys.backfillDone, Keys.backfillCursor] {
+                  Keys.showChip, Keys.badge, Keys.backfillDone, Keys.backfillCursor, Keys.retryAt] {
             defaults.removeObject(forKey: k)
         }
         displayName = nil
@@ -508,8 +546,8 @@ final class LeaderboardClient: ObservableObject {
                                              backfill: true, complete: all.count <= Self.maxDaysPerReport))
     }
 
-    /// Sends what's due: the remaining history batches if any, otherwise a report if an hour
-    /// has passed since the last one and something changed.
+    /// Sends what's due: the remaining history batches if any, otherwise a report if something
+    /// changed and the last one was at least `minReportGap` ago.
     func reportIfDue() async {
         // Each pass sends one request; a long history takes a few, the server allows them.
         guard !SecureMode.isOn(in: defaults) else { return }
@@ -522,10 +560,11 @@ final class LeaderboardClient: ObservableObject {
     private func sendNext() async -> Bool {
         guard isAvailable, isJoined, !removed, !busy, let report = pendingReport() else { return false }
         let isBackfill = report.backfill == true
+        if let wait = defaults.object(forKey: Keys.retryAt) as? Date, now() < wait { return false }
         if !isBackfill, let last = defaults.object(forKey: Keys.lastSentAt) as? Date,
-           now().timeIntervalSince(last) < Self.reportInterval { return false }
+           now().timeIntervalSince(last) < Self.minReportGap { return false }
         guard let body = try? SharingJSON.encode(report), let json = String(data: body, encoding: .utf8) else { return false }
-        if !isBackfill, json == defaults.string(forKey: Keys.lastSentPayload) { return false }
+        if !isBackfill, json == defaults.string(forKey: Keys.lastSentPayload) { firstUnreportedAt = nil; return false }
 
         busy = true
         defer { busy = false }
@@ -534,6 +573,8 @@ final class LeaderboardClient: ObservableObject {
             switch status {
             case 200..<300:
                 lastError = nil
+                defaults.removeObject(forKey: Keys.retryAt)
+                rankCache = nil
                 if isBackfill && report.backfillComplete != true {
                     defaults.set(report.days.last?.day, forKey: Keys.backfillCursor)
                     return true
@@ -550,9 +591,13 @@ final class LeaderboardClient: ObservableObject {
                 } else {
                     defaults.set(json, forKey: Keys.lastSentPayload)
                 }
+                firstUnreportedAt = nil
             case 429:
-                // Backfill resumes from its cursor on the next hourly check.
-                if !isBackfill { defaults.set(now(), forKey: Keys.lastSentAt) }
+                // Wait as long as the server says (a minute, or the rest of the hour for an old
+                // server or a backfill), then the next dictation or check tries again.
+                let reply = try? JSONDecoder().decode(RetryReply.self, from: data)
+                let wait = min(3600, max(Self.minReportGap, reply?.retryAfter ?? Self.minReportGap))
+                defaults.set(now().addingTimeInterval(wait), forKey: Keys.retryAt)
             case 403:
                 defaults.set(true, forKey: Keys.removed)
                 removed = true
@@ -563,7 +608,7 @@ final class LeaderboardClient: ObservableObject {
                     : "The last update was refused (\(status))."
             }
         } catch {
-            // Offline; the next hourly check tries again.
+            // Offline; the next dictation or check tries again.
         }
         return false
     }
@@ -636,6 +681,10 @@ final class LeaderboardClient: ObservableObject {
         for cut in [1, 5, 10, 25, 50] where p <= cut { return "Top \(cut)%" }
         return nil
     }
+}
+
+private struct RetryReply: Decodable {
+    var retryAfter: Double?
 }
 
 private struct NameReply: Decodable {

@@ -172,19 +172,19 @@ async function report(request, env) {
   }
   if (row.banned) return json({ error: 'this install is off the leaderboard', code: 'banned' }, 403);
   // Backfill batches (the full history sent after joining) have their own allowance; anything
-  // else is one report per hour. Either way days are replaced, never added twice.
+  // else is one report a minute. Either way days are replaced, never added twice.
   let backfillAt = row.backfill_at;
   let backfillN = row.backfill_n || 0;
   if (r.backfill) {
-    if (!backfillAt || nowSec - backfillAt >= LIMITS.reportIntervalSec) { backfillAt = nowSec; backfillN = 0; }
+    if (!backfillAt || nowSec - backfillAt >= LIMITS.backfillWindowSec) { backfillAt = nowSec; backfillN = 0; }
     if (backfillN >= LIMITS.backfillPerHour) {
-      const wait = LIMITS.reportIntervalSec - (nowSec - backfillAt);
+      const wait = LIMITS.backfillWindowSec - (nowSec - backfillAt);
       return json({ error: 'too many backfill batches this hour', retryAfter: wait }, 429, { 'retry-after': String(wait) });
     }
     backfillN++;
-  } else if (row.last_report_at && nowSec - row.last_report_at < LIMITS.reportIntervalSec) {
-    const wait = LIMITS.reportIntervalSec - (nowSec - row.last_report_at);
-    return json({ error: 'one report per hour', retryAfter: wait }, 429, { 'retry-after': String(wait) });
+  } else if (row.last_report_at && nowSec - row.last_report_at < LIMITS.reportGapSec) {
+    const wait = LIMITS.reportGapSec - (nowSec - row.last_report_at);
+    return json({ error: 'one report a minute', retryAfter: wait }, 429, { 'retry-after': String(wait) });
   }
 
   // Days before the join window don't count, unless the owner granted a history import.
@@ -286,11 +286,17 @@ function boardSource(q, today) {
       binds,
     };
   }
-  binds.push(dayString(today - (q.range === 'week' ? 6 : 29)));
+  // Last 7 or 30 days of each install's own calendar, ending on the local date it last
+  // reported (when that's within a day of the server's UTC date), so the window doesn't lose
+  // a day in the evening west of UTC or gain one east of it.
+  const span = q.range === 'week' ? 6 : 29;
+  binds.push(dayString(today - span - 1), dayString(today + 1), dayString(today));
+  const [lo, hi, now] = [binds.length - 2, binds.length - 1, binds.length];
+  const anchor = `CASE WHEN i.local_today BETWEEN ?1 AND ?${hi} THEN i.local_today ELSE ?${now} END`;
   return {
     sql: `SELECT ${cols}, SUM(d.words) AS words, SUM(d.minutes_saved) AS minutes
           FROM daily d JOIN installs i ON i.install_id = d.install_id
-          WHERE i.name IS NOT NULL AND d.day >= ?${binds.length}${filter}
+          WHERE i.name IS NOT NULL AND d.day >= ?${lo} AND d.day >= date(${anchor}, '-${span} days')${filter}
           GROUP BY i.install_id HAVING SUM(d.words) > 0`,
     binds,
   };
@@ -423,7 +429,7 @@ async function usageReport(request, env) {
   const today = todayNumber(now);
 
   const row = await env.DB.prepare('SELECT last_report_at FROM usage_installs WHERE usage_id = ?1').bind(id).first();
-  if (row && row.last_report_at && nowSec - row.last_report_at < LIMITS.reportIntervalSec) {
+  if (row && row.last_report_at && nowSec - row.last_report_at < LIMITS.usageIntervalSec) {
     return json({ error: 'one report per hour' }, 429);
   }
 

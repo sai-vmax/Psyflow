@@ -64,6 +64,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self else { return }
             self.appModel?.stats  = StatsWindow.snapshot(from: self.dictation.stats)
             self.appModel?.recent = self.appModel?.stats.history ?? []
+            LeaderboardClient.shared.dictationLogged()
         }
 
         // Cohere Transcribe runs in-process; load status goes to the menu bar.

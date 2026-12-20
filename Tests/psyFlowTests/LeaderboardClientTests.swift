@@ -274,6 +274,9 @@ final class LeaderboardClientTests: XCTestCase {
         let cursor = try XCTUnwrap(defaults.string(forKey: LeaderboardClient.Keys.backfillCursor))
 
         await c.reportIfDue()
+        XCTAssertEqual(transport.bodies(to: "/v1/report").count, 2, "waits after a 429")
+        clock = clock.addingTimeInterval(LeaderboardClient.minReportGap)
+        await c.reportIfDue()
         let last = try XCTUnwrap(transport.bodies(to: "/v1/report").last)
         let obj = try XCTUnwrap(JSONSerialization.jsonObject(with: last) as? [String: Any])
         let days = try XCTUnwrap(obj["days"] as? [[String: Any]])
@@ -341,7 +344,7 @@ final class LeaderboardClientTests: XCTestCase {
 
     // MARK: Sending
 
-    func testSendsHourlyAndOnlyWhenChanged() async {
+    func testSendsAtMostOnceAMinuteAndOnlyWhenChanged() async {
         var records = [rec(0, words: 100)]
         let c = await joined(records: [])
         c.attach { records }
@@ -352,18 +355,62 @@ final class LeaderboardClientTests: XCTestCase {
         await c.reportIfDue()
         XCTAssertEqual(transport.bodies(to: "/v1/report").count, 1)
 
-        clock = clock.addingTimeInterval(1800)
+        clock = clock.addingTimeInterval(30)
         records.append(rec(0, words: 50))
         await c.reportIfDue()
-        XCTAssertEqual(transport.bodies(to: "/v1/report").count, 1, "less than an hour later")
+        XCTAssertEqual(transport.bodies(to: "/v1/report").count, 1, "less than a minute later")
 
-        clock = clock.addingTimeInterval(1800)
+        clock = clock.addingTimeInterval(30)
         await c.reportIfDue()
         XCTAssertEqual(transport.bodies(to: "/v1/report").count, 2)
 
         clock = clock.addingTimeInterval(3600)
         await c.reportIfDue()
         XCTAssertEqual(transport.bodies(to: "/v1/report").count, 2, "nothing changed")
+    }
+
+    func testReportWaitsForDictationToSettleButNotForever() {
+        let start = SharingFixtures.now
+        XCTAssertEqual(LeaderboardClient.reportDelay(firstUnreported: start, now: start), LeaderboardClient.settleDelay)
+        XCTAssertEqual(LeaderboardClient.reportDelay(firstUnreported: start, now: start.addingTimeInterval(540)), 60)
+        XCTAssertEqual(LeaderboardClient.reportDelay(firstUnreported: start, now: start.addingTimeInterval(900)), 0)
+    }
+
+    func testServerWaitIsHonored() async {
+        var records = [rec(0, words: 100)]
+        let c = await joined(records: [])
+        c.attach { records }
+        defaults.removeObject(forKey: LeaderboardClient.Keys.lastSentAt)
+        transport.sent.removeAll()
+        records.append(rec(0, words: 5))
+        transport.queued["/v1/report"] = [(429, Data(#"{"error":"one report per hour","retryAfter":1500}"#.utf8))]
+        await c.reportIfDue()
+        XCTAssertEqual(transport.bodies(to: "/v1/report").count, 1)
+
+        clock = clock.addingTimeInterval(1400)
+        await c.reportIfDue()
+        XCTAssertEqual(transport.bodies(to: "/v1/report").count, 1, "still inside the server's wait")
+
+        clock = clock.addingTimeInterval(100)
+        await c.reportIfDue()
+        XCTAssertEqual(transport.bodies(to: "/v1/report").count, 2)
+        XCTAssertNil(defaults.object(forKey: LeaderboardClient.Keys.retryAt))
+    }
+
+    func testReportBeforeViewingRefreshesTheRank() async throws {
+        var records = [rec(0, words: 100)]
+        let c = await joined(records: [])
+        c.attach { records }
+        transport.replies["/v1/me"] = (200, Data(#"{"name":"Night-Owl","rank":3,"total":9,"words":100,"wpm":150,"streak":1}"#.utf8))
+        _ = await c.myRankSummary()
+        let meCalls = { self.transport.sent.filter { $0.url.path == "/v1/me" }.count }
+        XCTAssertEqual(meCalls(), 1)
+
+        clock = clock.addingTimeInterval(120)
+        records.append(rec(0, words: 40))
+        await c.refreshBeforeViewing()
+        _ = await c.myRankSummary()
+        XCTAssertEqual(meCalls(), 2, "a new report drops the cached rank")
     }
 
     func testFailedReportIsRetried() async {
