@@ -448,7 +448,7 @@ final class LeaderboardClientTests: XCTestCase {
         let summary = await c.myRankSummary()
         let first = try XCTUnwrap(summary)
         XCTAssertEqual(first.value, "#\(StatFormat.count(1234))")
-        XCTAssertEqual(first.label, "This week · Top 10% speed")
+        XCTAssertEqual(first.label, "Last 7 days · Top 10% speed")
         let calls = transport.sent.count
         _ = await c.myRankSummary()
         XCTAssertEqual(transport.sent.count, calls, "second call within five minutes is cached")

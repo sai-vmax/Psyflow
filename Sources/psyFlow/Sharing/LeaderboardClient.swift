@@ -95,7 +95,7 @@ enum LeaderboardRange: String, CaseIterable, Identifiable, Codable {
     var label: String {
         switch self {
         case .today: return "Today"
-        case .week: return "This week"
+        case .week: return "Last 7 days"
         case .month: return "This month"
         case .all: return "All time"
         }
@@ -103,7 +103,7 @@ enum LeaderboardRange: String, CaseIterable, Identifiable, Codable {
     var shortLabel: String {
         switch self {
         case .today: return "Today"
-        case .week: return "Week"
+        case .week: return "7 days"
         case .month: return "Month"
         case .all: return "All time"
         }
@@ -604,7 +604,7 @@ final class LeaderboardClient: ObservableObject {
 
     private var rankCache: (at: Date, value: (value: String, label: String)?)?
 
-    /// For the Activity page: ("#12", "This week · Top 10% speed"), from the week board by
+    /// For the Activity page: ("#12", "Last 7 days · Top 10% speed"), from the week board by
     /// words and the all-time speed percentile. Nil when not joined, before the server
     /// exists, or offline. Cached for five minutes.
     func myRankSummary() async -> (value: String, label: String)? {

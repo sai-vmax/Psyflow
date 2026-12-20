@@ -44,7 +44,7 @@ struct DashboardView: View {
     let snapshot: StatsSnapshot
     @State private var search = ""
     @State private var tab = Tab.stats
-    /// Shown only when the person is on the leaderboard, e.g. ("#12", "This week · Top 10% speed").
+    /// Shown only when the person is on the leaderboard, e.g. ("#12", "Last 7 days · Top 10% speed").
     var leaderboardRank: (value: String, label: String)? = nil
     var onOpenLeaderboard: (() -> Void)? = nil
 
@@ -75,11 +75,11 @@ struct DashboardView: View {
             VStack(alignment: .leading, spacing: 20) {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
                     StatCard(value: StatFormat.count(snapshot.wordsToday), label: "Words today", icon: "text.word.spacing")
-                    StatCard(value: StatFormat.count(snapshot.wordsWeek), label: "Words this week", icon: "calendar")
+                    StatCard(value: StatFormat.count(snapshot.wordsWeek), label: "Words, last 7 days", icon: "calendar")
                     StatCard(value: StatFormat.count(snapshot.wordsAll), label: "Words all time", icon: "sum")
 
                     StatCard(value: StatFormat.duration(minutes: snapshot.timeSavedTodayMin), label: "Time saved today", icon: "clock")
-                    StatCard(value: StatFormat.duration(minutes: snapshot.timeSavedWeekMin), label: "Time saved this week",
+                    StatCard(value: StatFormat.duration(minutes: snapshot.timeSavedWeekMin), label: "Time saved, last 7 days",
                              icon: "clock.badge.checkmark")
                     StatCard(value: StatFormat.duration(minutes: snapshot.timeSavedMin), label: "Time saved all time",
                              icon: "hourglass")

@@ -3,6 +3,12 @@
 Each release has a `## [X.Y.Z]` section. The release workflow copies the section for the tagged
 version into the GitHub release and the in-app update window, so write it for users.
 
+## [Unreleased]
+
+- Activity shows the last 7 days instead of the calendar week, which on a Sunday held only
+  today and so matched "today". The leaderboard's week range is labeled "Last 7 days", which is
+  what it always counted.
+
 ## [1.0.7]
 
 - Secure mode (Settings › Secure mode): one switch that keeps no copy of what you say, never

@@ -3,13 +3,20 @@ import SwiftUI
 
 /// Builds the dashboard snapshot shown in the main window's Activity pane.
 enum StatsWindow {
+    /// Midnight six days ago: with today, a rolling 7-day window.
+    static func lastSevenDaysStart(now: Date = Date(), calendar: Calendar = .current) -> Date {
+        let today = calendar.startOfDay(for: now)
+        return calendar.date(byAdding: .day, value: -6, to: today) ?? today
+    }
+
     static func snapshot(from s: StatsStore) -> StatsSnapshot {
         let df = DateFormatter()
         df.dateFormat = "MMM d, h:mm a"
         let isoDF = DateFormatter()
         isoDF.dateFormat = "yyyy-MM-dd HH:mm:ss"   // sortable, for CSV export
-        let weekStart = Calendar.current.dateInterval(of: .weekOfYear, for: Date())?.start
-            ?? Calendar.current.startOfDay(for: Date())
+        // The last 7 days including today, like the leaderboard. A calendar week would show the
+        // same numbers as "today" on its first day.
+        let weekStart = Self.lastSevenDaysStart()
         var snap = StatsSnapshot()
         snap.wordsToday = s.wordsToday
         snap.wordsWeek = s.words(since: weekStart)

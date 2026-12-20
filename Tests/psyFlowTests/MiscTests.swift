@@ -420,3 +420,15 @@ final class SpokenAddressGuardTests: XCTestCase {
         XCTAssertTrue(LlamaCppCleanup.altersExactTokens(source: "visit example dot com", output: "Visit example.org."))
     }
 }
+
+final class ActivityWindowTests: XCTestCase {
+    func testLastSevenDaysIsNeverJustTodayOnASunday() {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "America/New_York")!
+        cal.firstWeekday = 1   // US: weeks start on Sunday
+        let sunday = cal.date(from: DateComponents(year: 2026, month: 12, day: 20, hour: 4))!
+        let start = StatsWindow.lastSevenDaysStart(now: sunday, calendar: cal)
+        XCTAssertEqual(start, cal.date(from: DateComponents(year: 2026, month: 12, day: 14)),
+                       "Sunday the 20th counts back to Monday the 14th, not just today")
+    }
+}
