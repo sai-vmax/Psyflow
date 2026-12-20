@@ -62,8 +62,55 @@ final class ModelManagerTests: XCTestCase {
         XCTAssertEqual(m.recommendedTier.kind, .light)
     }
 
+    func testLightIsGraniteMicroAndSecureModeIsGraniteOnly() {
+        XCTAssertEqual(ModelTier.tier(.light, secure: false).file.name, "granite-4.0-micro-Q4_K_M.gguf")
+        XCTAssertEqual(ModelTier.tier(.standard, secure: false).model, "Qwen2.5 7B Instruct", "no downgrade")
+        XCTAssertEqual(ModelTier.tier(.max, secure: false).model, "Qwen2.5 32B Instruct")
+        for tier in ModelTier.secure {
+            XCTAssertTrue(tier.model.hasPrefix("Granite"), tier.model)
+            XCTAssertTrue(SecureMode.allows(origin: tier.origin), tier.model)
+            XCTAssertTrue(tier.file.url.absoluteString.hasPrefix("https://huggingface.co/ibm-granite/"), tier.model)
+        }
+        XCTAssertEqual(ModelTier.tier(.standard, secure: true).model, "Granite 4.0 H-Tiny")
+        XCTAssertEqual(ModelTier.tier(.max, secure: true).model, "Granite 4.0 H-Small", "a Max pick uses Heavy")
+        XCTAssertEqual(ModelManager.offered(ramGB: 16, secure: true).map(\.kind), [.light, .standard])
+        XCTAssertEqual(ModelManager.offered(ramGB: 36, secure: true).map(\.kind), [.light, .standard, .heavy])
+        XCTAssertEqual(ModelManager.offered(ramGB: 128, secure: true).map(\.kind), [.light, .standard, .heavy])
+    }
+
+    func testManagerFollowsItsOwnSecureSetting() throws {
+        let m = ModelManager(supportDir: root, defaults: defaults, physicalMemory: gb(16))
+        XCTAssertEqual(m.recommendedTier.model, "Qwen2.5 7B Instruct")
+        defaults.set(true, forKey: SecureMode.key)
+        XCTAssertEqual(m.recommendedTier.model, "Granite 4.0 H-Tiny")
+        XCTAssertEqual(m.modelURL(.standard).lastPathComponent, "granite-4.0-h-tiny-Q4_K_M.gguf")
+    }
+
+    func testRetiredQwen3BKeepsWorkingOutsideSecureMode() throws {
+        // Someone who picked Light before it became Granite: their Qwen 3B is still found and named.
+        let qwen3B = "Qwen2.5-3B-Instruct-Q4_K_M.gguf"
+        try touch(modelsDir.appendingPathComponent(qwen3B))
+        let light = ModelTier.tier(.light, secure: false).file.name
+        XCTAssertEqual(LlamaServer.resolveModel(override: nil, selectedFile: light, modelsDir: modelsDir, secure: false)?
+            .lastPathComponent, qwen3B)
+        XCTAssertEqual(ModelTier.displayName(file: qwen3B), "Qwen2.5 3B Instruct")
+        XCTAssertEqual(ModelTier.origin(forFile: qwen3B), "CN")
+    }
+
+    func testSecureModeFallbackSkipsBlockedModels() throws {
+        try touch(modelsDir.appendingPathComponent("Qwen2.5-7B-Instruct-Q4_K_M.gguf"))
+        try touch(modelsDir.appendingPathComponent("granite-4.0-micro-Q4_K_M.gguf"))
+        let tiny = ModelTier.tier(.standard, secure: true).file.name   // picked but not downloaded
+        XCTAssertEqual(LlamaServer.resolveModel(override: nil, selectedFile: tiny, modelsDir: modelsDir, secure: true)?
+            .lastPathComponent, "granite-4.0-micro-Q4_K_M.gguf")
+        XCTAssertEqual(LlamaServer.resolveModel(override: nil, selectedFile: tiny, modelsDir: modelsDir, secure: false)?
+            .lastPathComponent, "Qwen2.5-7B-Instruct-Q4_K_M.gguf", "outside Secure mode Qwen still comes first")
+        try FileManager.default.removeItem(at: modelsDir.appendingPathComponent("granite-4.0-micro-Q4_K_M.gguf"))
+        XCTAssertNil(LlamaServer.resolveModel(override: nil, selectedFile: tiny, modelsDir: modelsDir, secure: true))
+    }
+
     func testPinnedFilesLookSane() {
-        for tier in ModelTier.all {
+        for tier in ModelTier.catalog {
             XCTAssertEqual(tier.file.sha256.count, 64)
             XCTAssertEqual(tier.file.url.lastPathComponent, tier.file.name)
             XCTAssertTrue(tier.file.name.hasSuffix("-Q4_K_M.gguf"))

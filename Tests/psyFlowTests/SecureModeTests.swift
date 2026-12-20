@@ -18,8 +18,9 @@ final class SecureModeTests: XCTestCase {
     func testShippedCleanupModelsCarryTheirOrigin() {
         XCTAssertEqual(ModelTier.origin(forFile: "Qwen2.5-7B-Instruct-Q4_K_M.gguf"), "CN")
         XCTAssertEqual(ModelTier.origin(forFile: "/some/dir/Qwen2.5-3B-Instruct-Q4_K_M.gguf"), "CN")
+        XCTAssertEqual(ModelTier.origin(forFile: "granite-4.0-h-small-Q4_K_M.gguf"), "US")
         XCTAssertNil(ModelTier.origin(forFile: "my-own-model.gguf"))
-        for tier in ModelTier.all { XCTAssertEqual(tier.origin.count, 2, "\(tier.model) needs an ISO country") }
+        for tier in ModelTier.catalog { XCTAssertEqual(tier.origin.count, 2, "\(tier.model) needs an ISO country") }
     }
 
     func testCleanupModelRuleOnlyAppliesInSecureMode() {

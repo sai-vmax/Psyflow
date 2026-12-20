@@ -55,9 +55,12 @@ your entry.
 
 ## Downloads and updates
 
-Psyflow downloads its models from Hugging Face and its AI engine from the
-llama.cpp releases on GitHub, once, when you ask. It checks this repository's
-GitHub releases for updates. Those requests reach Hugging Face and GitHub like
+Psyflow downloads its models from Hugging Face (the speech model from
+FluidInference, AI cleanup models from IBM and bartowski) and its AI engine from
+the llama.cpp releases on GitHub, once, when you ask. Every file is pinned to an
+exact version and checked against its SHA-256 before it's used, so a changed or
+tampered file is never loaded. It checks this repository's GitHub releases for
+updates, except in Secure mode. Those requests reach Hugging Face and GitHub like
 any download does; Psyflow sends them nothing else.
 
 ## The code

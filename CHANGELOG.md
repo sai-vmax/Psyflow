@@ -15,6 +15,18 @@ version into the GitHub release and the in-app update window, so write it for us
   the oldest day, and "This month" is labeled "Last 30 days", which is what it counts. Time saved
   on Activity adds up day by day, so it matches the leaderboard exactly.
 
+- Every model download is pinned to an exact upstream version and checked against its SHA-256
+  before it's used, straight from where its maker publishes it, with no mirror in between. A
+  damaged model file is found and fetched again instead of failing to load.
+
+- The Light AI cleanup size is now IBM Granite 4.0 Micro, which cleaned up our test dictations
+  better than Qwen2.5 3B. If you use Light, Qwen2.5 3B keeps working until you download Granite
+  in Settings › AI cleanup. Standard, Heavy and Max are unchanged.
+
+- Secure mode offers IBM Granite (made in the US) for every AI cleanup size: Granite 4.0 Micro,
+  H-Tiny, or H-Small on Macs with 32 GB or more. Turning Secure mode on offers the matching
+  download right under the switch.
+
 - Version numbers come out as written: "one point oh point eight" and "1.0 point eight" → 1.0.8,
   "two point oh" → 2.0, "version three" → version 3, "V three" → V3.
 

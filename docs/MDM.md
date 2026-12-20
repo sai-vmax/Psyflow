@@ -19,9 +19,11 @@ Preference domain: `com.psyflow.app`
   turning Secure mode on leaves the leaderboard and deletes what it held.
 - **Doesn't check for updates on its own.** Update Psyflow through your own deployment.
 - **Loads only models made in the US or an allied country.** Speech recognition (Cohere,
-  Canada; Parakeet, NVIDIA, US) keeps working. An AI cleanup model from any other maker, or a
-  model file Psyflow didn't ship, isn't loaded; instant cleanup (fillers, numbers, dictionary,
-  snippets) still runs.
+  Canada; Parakeet, NVIDIA, US) keeps working. AI cleanup offers IBM Granite (US) only: Granite
+  4.0 Micro, H-Tiny, or H-Small on Macs with 32 GB or more. A model from any other maker, or a
+  model file Psyflow didn't ship, isn't loaded; until a Granite model is installed, instant
+  cleanup (fillers, numbers, dictionary, snippets) still runs. Every model file is pinned to an
+  exact upstream version and checked against its SHA-256 before it's used.
 
 People see a lock in the menu bar menu: "Secure mode (set by your organization)".
 

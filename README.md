@@ -394,27 +394,39 @@ Don't change anything else on this Mac.
 - **Import:** bring your dictionary and snippets over from Superwhisper, Wispr
   Flow, VoiceInk or Handy, during setup or from the Dictionary page.
 - **Leaderboard:** optional. Pick a display name and see how your words, time
-  saved, speed and streak rank, today, this week, this month or all time.
+  saved, speed and streak rank, today, over the last 7 or 30 days, or all time.
 - **Activity:** words dictated, time saved, your streak, and a searchable history
   with the original audio.
 
 ## Models
 
-Psyflow downloads models from Hugging Face the first time it needs them and keeps
-them in `~/Library/Application Support/psyFlow`. Setup shows each download and its
-size first.
+Psyflow downloads models the first time it needs them, straight from where their
+makers or quantizers publish them on Hugging Face (FluidInference, IBM, bartowski),
+and keeps them on your Mac. Every file is pinned to an exact version and checked
+against its SHA-256 before it's used; a file that doesn't match is deleted. There's
+no Psyflow mirror in between. Setup shows each download and its size first.
 
 | Part | Model | Size | License |
 | --- | --- | --- | --- |
 | Speech | [Cohere Transcribe 2.0 Nano](https://huggingface.co/FluidInference/cohere-transcribe-2.0-nano-coreml), via [FluidAudio](https://github.com/FluidInference/FluidAudio) | ~0.5 GB | Apache 2.0 |
-| AI cleanup, Light (8 GB Macs) | [Qwen2.5 3B Instruct](https://huggingface.co/Qwen/Qwen2.5-3B-Instruct), Q4_K_M | ~2 GB | Qwen Research (non-commercial) |
-| AI cleanup, Standard (16 GB+) | [Qwen2.5 7B Instruct](https://huggingface.co/Qwen/Qwen2.5-7B-Instruct), Q4_K_M | ~4.7 GB | Apache 2.0 |
-| AI cleanup, Heavy (32 GB+) | [Qwen2.5 14B Instruct](https://huggingface.co/Qwen/Qwen2.5-14B-Instruct), Q4_K_M | ~9 GB | Apache 2.0 |
-| AI cleanup, Max (64 GB+) | [Qwen2.5 32B Instruct](https://huggingface.co/Qwen/Qwen2.5-32B-Instruct), Q4_K_M | ~20 GB | Apache 2.0 |
+| AI cleanup, Light (8 GB Macs) | [Granite 4.0 Micro](https://huggingface.co/ibm-granite/granite-4.0-micro-GGUF) (IBM), Q4_K_M | ~2.1 GB | Apache 2.0 |
+| AI cleanup, Standard (16 GB+) | [Qwen2.5 7B Instruct](https://huggingface.co/bartowski/Qwen2.5-7B-Instruct-GGUF), Q4_K_M | ~4.7 GB | Apache 2.0 |
+| AI cleanup, Heavy (32 GB+) | [Qwen2.5 14B Instruct](https://huggingface.co/bartowski/Qwen2.5-14B-Instruct-GGUF), Q4_K_M | ~9 GB | Apache 2.0 |
+| AI cleanup, Max (64 GB+) | [Qwen2.5 32B Instruct](https://huggingface.co/bartowski/Qwen2.5-32B-Instruct-GGUF), Q4_K_M | ~20 GB | Apache 2.0 |
+
+In Secure mode the AI cleanup sizes are IBM Granite only, made in the US:
+
+| Part | Model | Size | License |
+| --- | --- | --- | --- |
+| AI cleanup, Light | [Granite 4.0 Micro](https://huggingface.co/ibm-granite/granite-4.0-micro-GGUF), Q4_K_M | ~2.1 GB | Apache 2.0 |
+| AI cleanup, Standard | [Granite 4.0 H-Tiny](https://huggingface.co/ibm-granite/granite-4.0-h-tiny-GGUF), Q4_K_M | ~4.2 GB | Apache 2.0 |
+| AI cleanup, Heavy (32 GB+) | [Granite 4.0 H-Small](https://huggingface.co/ibm-granite/granite-4.0-h-small-GGUF), Q4_K_M | ~19.5 GB | Apache 2.0 |
 
 Psyflow picks the AI cleanup size for your Mac and tells you what it picked; you
 can choose another in Settings. The cleanup model runs with
-[llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT).
+[llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT), downloaded from its
+GitHub release and checked the same way. If you set up Light before, your Qwen2.5
+3B keeps working until you download Granite.
 
 ## Privacy
 

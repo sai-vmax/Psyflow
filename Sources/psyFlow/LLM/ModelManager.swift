@@ -24,17 +24,21 @@ struct ModelTier: Identifiable, Hashable {
     let offeredFromGB: Int   // smallest Mac the tier is listed on
     var id: Kind { kind }
 
-    // Single-file Q4_K_M quants from bartowski, pinned to a repo commit. Sizes and hashes come from
-    // the Hugging Face API (lfs.size, lfs.oid).
-    static let all: [ModelTier] = [
-        ModelTier(kind: .light, name: "Light", model: "Qwen2.5 3B Instruct", origin: "CN",
-                  summary: "Fastest. Made for 8 GB Macs.",
-                  file: PinnedFile(
-                    name: "Qwen2.5-3B-Instruct-Q4_K_M.gguf",
-                    url: URL(string: "https://huggingface.co/bartowski/Qwen2.5-3B-Instruct-GGUF/resolve/f302c64a2269a69fb27b2f9473b362f5bb8e78d8/Qwen2.5-3B-Instruct-Q4_K_M.gguf")!,
-                    bytes: 1_929_903_264,
-                    sha256: "9c9f56a391a3abbd5b89d0245bf6106081bcc3173119d4229235dd9d23253f94"),
-                  memoryGB: 3, offeredFromGB: 0),
+    // Single-file Q4_K_M quants pinned to a repo commit: IBM's own for Granite, bartowski's for Qwen.
+    // Sizes and hashes come from the Hugging Face API (lfs.size, lfs.oid).
+    static let graniteMicro = ModelTier(
+        kind: .light, name: "Light", model: "Granite 4.0 Micro", origin: "US",
+        summary: "Fastest. Made for 8 GB Macs.",
+        file: PinnedFile(
+            name: "granite-4.0-micro-Q4_K_M.gguf",
+            url: URL(string: "https://huggingface.co/ibm-granite/granite-4.0-micro-GGUF/resolve/55cded3dcb8ab9f0fdd5373f4e960ffb7fda1c61/granite-4.0-micro-Q4_K_M.gguf")!,
+            bytes: 2_099_502_528,
+            sha256: "97c417dcc0534b0737c74016fb2af083cb17c3b51eaac621192d23961b7024eb"),
+        memoryGB: 3, offeredFromGB: 0)
+
+    /// The tiers outside Secure mode.
+    static let standard: [ModelTier] = [
+        graniteMicro,
         ModelTier(kind: .standard, name: "Standard", model: "Qwen2.5 7B Instruct", origin: "CN",
                   summary: "Best balance of speed and quality.",
                   file: PinnedFile(
@@ -61,18 +65,65 @@ struct ModelTier: Identifiable, Hashable {
                   memoryGB: 21, offeredFromGB: 64),
     ]
 
-    static func tier(_ kind: Kind) -> ModelTier { all.first { $0.kind == kind }! }
+    /// The tiers in Secure mode: IBM Granite only. There's no separate Max; a Max pick uses Heavy.
+    static let secure: [ModelTier] = [
+        graniteMicro,
+        ModelTier(kind: .standard, name: "Standard", model: "Granite 4.0 H-Tiny", origin: "US",
+                  summary: "Best balance of speed and quality.",
+                  file: PinnedFile(
+                    name: "granite-4.0-h-tiny-Q4_K_M.gguf",
+                    url: URL(string: "https://huggingface.co/ibm-granite/granite-4.0-h-tiny-GGUF/resolve/240a43d5efe7bdcfa4205b0019bb95e4cc6e5315/granite-4.0-h-tiny-Q4_K_M.gguf")!,
+                    bytes: 4_230_976_352,
+                    sha256: "5a38b08c441ae1adbafb1d2b8a7167e0d48734d83af68b268cefea1eec553dcd"),
+                  memoryGB: 5, offeredFromGB: 0),
+        ModelTier(kind: .heavy, name: "Heavy", model: "Granite 4.0 H-Small", origin: "US",
+                  summary: "Most careful rewrites. Slowest.",
+                  file: PinnedFile(
+                    name: "granite-4.0-h-small-Q4_K_M.gguf",
+                    url: URL(string: "https://huggingface.co/ibm-granite/granite-4.0-h-small-GGUF/resolve/6522095069a86fc3186b8632850e4373dd850cac/granite-4.0-h-small-Q4_K_M.gguf")!,
+                    bytes: 19_476_621_984,
+                    sha256: "23c6019f2e6fa56eb8872ecf8d9d1e4b2ebf3c087fb5275257ea07602d2a38b6"),
+                  memoryGB: 20, offeredFromGB: 32),
+    ]
+
+    /// No longer offered, still known by file so installs that have it keep its name and origin.
+    static let retired: [ModelTier] = [
+        ModelTier(kind: .light, name: "Light", model: "Qwen2.5 3B Instruct", origin: "CN",
+                  summary: "Replaced by Granite 4.0 Micro.",
+                  file: PinnedFile(
+                    name: "Qwen2.5-3B-Instruct-Q4_K_M.gguf",
+                    url: URL(string: "https://huggingface.co/bartowski/Qwen2.5-3B-Instruct-GGUF/resolve/f302c64a2269a69fb27b2f9473b362f5bb8e78d8/Qwen2.5-3B-Instruct-Q4_K_M.gguf")!,
+                    bytes: 1_929_903_264,
+                    sha256: "9c9f56a391a3abbd5b89d0245bf6106081bcc3173119d4229235dd9d23253f94"),
+                  memoryGB: 3, offeredFromGB: 0),
+    ]
+
+    static func list(secure: Bool) -> [ModelTier] { secure ? Self.secure : standard }
+
+    /// The tiers offered right now: the Secure mode list while it's on.
+    static var all: [ModelTier] { list(secure: SecureMode.isOn()) }
+
+    /// Every model Psyflow ships, for looking a file up whichever mode is on.
+    static var catalog: [ModelTier] {
+        standard + Self.secure.filter { s in !standard.contains { $0.file.name == s.file.name } } + retired
+    }
+
+    static func tier(_ kind: Kind, secure: Bool = SecureMode.isOn()) -> ModelTier {
+        let tiers = list(secure: secure)
+        return tiers.first { $0.kind == kind } ?? tiers.last!
+    }
 
     /// The maker's country for a shipped model file, or nil for a file Psyflow didn't ship.
     static func origin(forFile name: String) -> String? {
-        all.first { $0.file.name == (name as NSString).lastPathComponent }?.origin
+        catalog.first { $0.file.name == (name as NSString).lastPathComponent }?.origin
     }
 
     /// "Qwen2.5 7B Instruct · Standard" for a known file, the bare file name for any other, "Not installed" for nil.
     static func displayName(file: String?) -> String {
         guard let file else { return "Not installed" }
         let name = (file as NSString).lastPathComponent
-        if let t = all.first(where: { $0.file.name == name }) { return "\(t.model) · \(t.name)" }
+        if let t = retired.first(where: { $0.file.name == name }) { return t.model }
+        if let t = catalog.first(where: { $0.file.name == name }) { return "\(t.model) · \(t.name)" }
         return (name as NSString).deletingPathExtension
     }
 }
@@ -176,18 +227,26 @@ final class ModelManager: ObservableObject {
 
     static func recommended(ramGB: Int) -> ModelTier.Kind { ramGB < 16 ? .light : .standard }
 
-    static func offered(ramGB: Int) -> [ModelTier] { ModelTier.all.filter { ramGB >= $0.offeredFromGB } }
+    static func offered(ramGB: Int, secure: Bool = SecureMode.isOn()) -> [ModelTier] {
+        ModelTier.list(secure: secure).filter { ramGB >= $0.offeredFromGB }
+    }
 
-    var recommendedTier: ModelTier { .tier(Self.recommended(ramGB: ramGB)) }
-    var offeredTiers: [ModelTier] { Self.offered(ramGB: ramGB) }
+    private var secure: Bool { SecureMode.isOn(in: defaults) }
+    /// `kind` in the list for the current mode.
+    func tier(_ kind: ModelTier.Kind) -> ModelTier { ModelTier.tier(kind, secure: secure) }
+
+    var recommendedTier: ModelTier { tier(Self.recommended(ramGB: ramGB)) }
+    var offeredTiers: [ModelTier] { Self.offered(ramGB: ramGB, secure: secure) }
 
     // MARK: - Selection
 
     static func selectedTier(in defaults: UserDefaults = .standard) -> ModelTier? {
-        defaults.string(forKey: selectionKey).flatMap(ModelTier.Kind.init(rawValue:)).map(ModelTier.tier)
+        defaults.string(forKey: selectionKey).flatMap(ModelTier.Kind.init(rawValue:))
+            .map { ModelTier.tier($0, secure: SecureMode.isOn(in: defaults)) }
     }
 
-    var selected: ModelTier.Kind? { Self.selectedTier(in: defaults)?.kind }
+    /// The picked size, as stored. In Secure mode a Max pick resolves to Heavy's file.
+    var selected: ModelTier.Kind? { defaults.string(forKey: Self.selectionKey).flatMap(ModelTier.Kind.init(rawValue:)) }
 
     /// Older builds pointed at a model with the `llmModelPath` setting. Adopt it once so nothing has to
     /// be cleared by hand: link the file into the models folder, select it (as its tier when the file
@@ -205,7 +264,7 @@ final class ModelManager: ObservableObject {
            !fm.fileExists(atPath: dest.path) {
             try? fm.createSymbolicLink(at: dest, withDestinationURL: source)
         }
-        if let tier = ModelTier.all.first(where: { $0.file.name == name }) {
+        if let tier = (ModelTier.standard + ModelTier.secure).first(where: { $0.file.name == name }) {
             defaults.set(tier.kind.rawValue, forKey: selectionKey)
         } else {
             defaults.set(name, forKey: customFileKey)
@@ -224,7 +283,7 @@ final class ModelManager: ObservableObject {
     /// The model the cleanup stage loads, resolved the same way `LlamaServer.defaultModel()` does.
     var activeModel: URL? {
         LlamaServer.resolveModel(override: nil,
-                                 selectedFile: selected.map { ModelTier.tier($0).file.name } ?? customFile,
+                                 selectedFile: selected.map { tier($0).file.name } ?? customFile,
                                  modelsDir: modelsDir)
     }
 
@@ -251,12 +310,12 @@ final class ModelManager: ObservableObject {
 
     // MARK: - Status
 
-    func modelURL(_ kind: ModelTier.Kind) -> URL { modelsDir.appendingPathComponent(ModelTier.tier(kind).file.name) }
+    func modelURL(_ kind: ModelTier.Kind) -> URL { modelsDir.appendingPathComponent(tier(kind).file.name) }
 
     func status(of kind: ModelTier.Kind) -> Status {
         if let job, job.kind == kind { return job.verifying ? .verifying : .downloading(job.fraction) }
         if FileManager.default.fileExists(atPath: modelURL(kind).path) { return .ready }
-        let file = ModelTier.tier(kind).file
+        let file = tier(kind).file
         return .notDownloaded(partial: Double(partialBytes(file)) / Double(file.bytes))
     }
 
@@ -265,7 +324,7 @@ final class ModelManager: ObservableObject {
         var n: Int64 = 0
         if !engineInstalled { n += LlamaEngine.archive.bytes - partialBytes(LlamaEngine.archive) }
         if status(of: kind) != .ready {
-            let file = ModelTier.tier(kind).file
+            let file = tier(kind).file
             n += file.bytes - partialBytes(file)
         }
         return n
@@ -286,7 +345,7 @@ final class ModelManager: ObservableObject {
     /// Fetches the engine if needed, then the model, then selects it. One download runs at a time.
     func download(_ kind: ModelTier.Kind) {
         guard task == nil else { return }
-        let tier = ModelTier.tier(kind)
+        let tier = tier(kind)
         let needEngine = !engineInstalled
         let needModel = status(of: kind) != .ready
         guard needEngine || needModel else { select(kind); return }
@@ -330,7 +389,7 @@ final class ModelManager: ObservableObject {
     /// Removes a downloaded model and any partial file. The model in use can't be deleted.
     func delete(_ kind: ModelTier.Kind) {
         guard job?.kind != kind, !isActive(kind) else { return }
-        let file = ModelTier.tier(kind).file
+        let file = tier(kind).file
         try? FileManager.default.removeItem(at: modelURL(kind))
         try? FileManager.default.removeItem(at: partialURL(file))
         if selected == kind { defaults.removeObject(forKey: Self.selectionKey) }

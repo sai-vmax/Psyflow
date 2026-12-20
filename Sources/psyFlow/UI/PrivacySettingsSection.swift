@@ -4,6 +4,7 @@ import SwiftUI
 /// `onManageLeaderboard` should open the Leaderboard pane.
 struct PrivacySettingsSection: View {
     @ObservedObject var leaderboard: LeaderboardClient
+    @ObservedObject private var models = ModelManager.shared
     private let usage: UsageClient
     var onManageLeaderboard: () -> Void
 
@@ -40,9 +41,28 @@ struct PrivacySettingsSection: View {
             }
             .disabled(SecureMode.isManaged())
             if secure && LlamaCppCleanup.allowedDefaultModel() == nil {
-                Text("AI cleanup is off: no installed cleanup model comes from an allied maker. Instant cleanup still runs.")
-                    .font(.caption).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                // The size picked (or recommended) for this Mac, from Secure mode's IBM Granite list.
+                let tier = models.tier(models.selected ?? models.recommendedTier.kind)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("AI cleanup is off until a model made in the US or an allied country is installed. Instant cleanup still runs.")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let job = models.job {
+                        HStack {
+                            ProgressView(value: job.fraction).frame(width: 140)
+                            Text(job.verifying ? "Verifying…" : "\(Int(job.fraction * 100))%")
+                                .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                            Button("Cancel") { models.cancel() }
+                        }
+                    } else {
+                        Button("Download \(tier.model) (\(ByteCountFormatter.string(fromByteCount: models.downloadSize(for: tier.kind), countStyle: .file)))") {
+                            models.download(tier.kind)
+                        }
+                    }
+                    if let error = models.lastError {
+                        Text(error).font(.caption).foregroundStyle(.red)
+                    }
+                }
             }
         } header: {
             Text("Security")

@@ -211,15 +211,17 @@ final class LlamaServer {
 
     /// The `llmModelPath` override if it exists, then the tier picked in Settings if downloaded, then
     /// any .gguf in the models folder.
-    static func resolveModel(override: String?, selectedFile: String?, modelsDir dir: URL) -> URL? {
+    static func resolveModel(override: String?, selectedFile: String?, modelsDir dir: URL,
+                             secure: Bool = SecureMode.isOn()) -> URL? {
         if let override, FileManager.default.fileExists(atPath: override) { return URL(fileURLWithPath: override) }
         if let selectedFile {
             let url = dir.appendingPathComponent(selectedFile)
             if FileManager.default.fileExists(atPath: url.path) { return url }
         }
-        // Any .gguf in the models folder; Qwen first when several are present.
+        // Any .gguf in the models folder that may load (Secure mode skips the rest); Qwen first
+        // when several are present.
         let ggufs = ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? [])
-            .filter { $0.hasSuffix(".gguf") }.sorted()
+            .filter { $0.hasSuffix(".gguf") && (!secure || SecureMode.allows(origin: ModelTier.origin(forFile: $0))) }.sorted()
         let candidates = (ggufs.filter { $0.lowercased().hasPrefix("qwen") } + ggufs)
             .map { dir.appendingPathComponent($0).path }
         return candidates.first { FileManager.default.fileExists(atPath: $0) }.map { URL(fileURLWithPath: $0) }
