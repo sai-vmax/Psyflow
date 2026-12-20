@@ -3,7 +3,7 @@
 Each release has a `## [X.Y.Z]` section. The release workflow copies the section for the tagged
 version into the GitHub release and the in-app update window, so write it for users.
 
-## [Unreleased]
+## [1.0.7]
 
 - Secure mode (Settings › Secure mode): one switch that keeps no copy of what you say, never
   uses the clipboard, never contacts the Psyflow server, skips automatic update checks and only
