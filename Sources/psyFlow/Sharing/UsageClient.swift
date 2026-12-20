@@ -96,7 +96,7 @@ final class UsageClient: ObservableObject {
     func setEnabled(_ on: Bool) async {
         lastError = nil
         if on {
-            guard isAvailable else { return }
+            guard isAvailable, !SecureMode.isOn(in: defaults) else { return }
             if usageId == nil { defaults.set(UUID().uuidString.lowercased(), forKey: Keys.usageId) }
             defaults.removeObject(forKey: Keys.pendingDelete)
             defaults.set(true, forKey: Keys.enabled)
@@ -191,7 +191,7 @@ final class UsageClient: ObservableObject {
 
     /// Sends if on, an hour has passed since the last report, and something changed.
     func reportIfDue() async {
-        guard isAvailable, isEnabled, !busy, let body = pendingReport(),
+        guard isAvailable, isEnabled, !busy, !SecureMode.isOn(in: defaults), let body = pendingReport(),
               let json = String(data: body, encoding: .utf8) else { return }
         if let last = defaults.object(forKey: Keys.lastSentAt) as? Date, now().timeIntervalSince(last) < 3600 { return }
         guard json != defaults.string(forKey: Keys.lastSentPayload) else { return }

@@ -100,6 +100,10 @@ you have to trust is yourself.
 - **What it keeps, it keeps for you.** History, recordings and the log stay in
   `~/Library/Application Support/psyFlow` on your Mac. You can switch off saving
   recordings or logging dictated text in Settings › Stored on this Mac.
+- **Secure mode for regulated and defense work.** One switch keeps no copy of what
+  you say, never uses the clipboard or the Psyflow server, and only loads models made
+  in the US or allied countries. IT can lock it on with a configuration profile
+  ([docs/MDM.md](docs/MDM.md)).
 
 <p align="center"><img src="docs/screenshots/stored-and-privacy.png" width="680" alt="Settings: Stored on this Mac (save recordings, include dictated text in the log) and Privacy (usage stats and leaderboard, both off by default)."></p>
 

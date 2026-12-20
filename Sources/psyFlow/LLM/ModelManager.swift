@@ -17,6 +17,7 @@ struct ModelTier: Identifiable, Hashable {
     let kind: Kind
     let name: String
     let model: String
+    let origin: String       // ISO country of the model's maker; Secure mode loads allied origins only
     let summary: String
     let file: PinnedFile
     let memoryGB: Int        // rough resident size with the 4k context LlamaServer uses
@@ -26,7 +27,7 @@ struct ModelTier: Identifiable, Hashable {
     // Single-file Q4_K_M quants from bartowski, pinned to a repo commit. Sizes and hashes come from
     // the Hugging Face API (lfs.size, lfs.oid).
     static let all: [ModelTier] = [
-        ModelTier(kind: .light, name: "Light", model: "Qwen2.5 3B Instruct",
+        ModelTier(kind: .light, name: "Light", model: "Qwen2.5 3B Instruct", origin: "CN",
                   summary: "Fastest. Made for 8 GB Macs.",
                   file: PinnedFile(
                     name: "Qwen2.5-3B-Instruct-Q4_K_M.gguf",
@@ -34,7 +35,7 @@ struct ModelTier: Identifiable, Hashable {
                     bytes: 1_929_903_264,
                     sha256: "9c9f56a391a3abbd5b89d0245bf6106081bcc3173119d4229235dd9d23253f94"),
                   memoryGB: 3, offeredFromGB: 0),
-        ModelTier(kind: .standard, name: "Standard", model: "Qwen2.5 7B Instruct",
+        ModelTier(kind: .standard, name: "Standard", model: "Qwen2.5 7B Instruct", origin: "CN",
                   summary: "Best balance of speed and quality.",
                   file: PinnedFile(
                     name: "Qwen2.5-7B-Instruct-Q4_K_M.gguf",
@@ -42,7 +43,7 @@ struct ModelTier: Identifiable, Hashable {
                     bytes: 4_683_074_240,
                     sha256: "65b8fcd92af6b4fefa935c625d1ac27ea29dcb6ee14589c55a8f115ceaaa1423"),
                   memoryGB: 6, offeredFromGB: 0),
-        ModelTier(kind: .heavy, name: "Heavy", model: "Qwen2.5 14B Instruct",
+        ModelTier(kind: .heavy, name: "Heavy", model: "Qwen2.5 14B Instruct", origin: "CN",
                   summary: "More careful rewrites. Slower.",
                   file: PinnedFile(
                     name: "Qwen2.5-14B-Instruct-Q4_K_M.gguf",
@@ -50,7 +51,7 @@ struct ModelTier: Identifiable, Hashable {
                     bytes: 8_988_110_976,
                     sha256: "e47ad95dad6ff848b431053b375adb5d39321290ea2c638682577dafca87c008"),
                   memoryGB: 10, offeredFromGB: 32),
-        ModelTier(kind: .max, name: "Max", model: "Qwen2.5 32B Instruct",
+        ModelTier(kind: .max, name: "Max", model: "Qwen2.5 32B Instruct", origin: "CN",
                   summary: "Most careful rewrites. Slowest.",
                   file: PinnedFile(
                     name: "Qwen2.5-32B-Instruct-Q4_K_M.gguf",
@@ -61,6 +62,11 @@ struct ModelTier: Identifiable, Hashable {
     ]
 
     static func tier(_ kind: Kind) -> ModelTier { all.first { $0.kind == kind }! }
+
+    /// The maker's country for a shipped model file, or nil for a file Psyflow didn't ship.
+    static func origin(forFile name: String) -> String? {
+        all.first { $0.file.name == (name as NSString).lastPathComponent }?.origin
+    }
 
     /// "Qwen2.5 7B Instruct · Standard" for a known file, the bare file name for any other, "Not installed" for nil.
     static func displayName(file: String?) -> String {

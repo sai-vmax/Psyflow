@@ -72,7 +72,7 @@ final class TextInserter {
 
     // MARK: - Remote desktop
 
-    private func isRemoteClientFront() -> Bool {
+    func isRemoteClientFront() -> Bool {
         guard let bid = NSWorkspace.shared.frontmostApplication?.bundleIdentifier else { return false }
         return Self.remoteClientBundleIDs.contains(bid)
     }

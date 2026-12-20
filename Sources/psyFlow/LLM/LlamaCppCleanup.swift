@@ -26,8 +26,18 @@ final class LlamaCppCleanup: Cleanup {
         + "at 6 PM, wait, no, at 9:30 PM\" → \"meet Monday at 9:30 PM\"; \"send the report to Mike, "
         + "actually no, send it to Sarah\" → \"send the report to Sarah\"."
 
+    /// The installed cleanup model, unless Secure mode rules it out (maker outside the allied list).
+    static func allowedDefaultModel() -> URL? {
+        guard let model = LlamaServer.defaultModel() else { return nil }
+        guard SecureMode.allowsCleanupModel(file: model.lastPathComponent) else {
+            Log.info("secure mode: \(model.lastPathComponent) isn't from an allied maker — AI cleanup off")
+            return nil
+        }
+        return model
+    }
+
     static func makeDefault() -> LlamaCppCleanup? {
-        guard let binary = LlamaServer.defaultBinary(), let model = LlamaServer.defaultModel() else { return nil }
+        guard let binary = LlamaServer.defaultBinary(), let model = allowedDefaultModel() else { return nil }
         Log.info("LLM cleanup available: \(model.lastPathComponent)")
         return LlamaCppCleanup(server: LlamaServer(binary: binary, model: model))
     }

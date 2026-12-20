@@ -17,17 +17,47 @@ struct PrivacySettingsSection: View {
 
     @AppStorage(GlobalSettings.saveRecordingsKey) private var saveRecordings = true
     @AppStorage(GlobalSettings.logDictatedTextKey) private var logDictatedText = true
+    @AppStorage(GlobalSettings.keepHistoryTextKey) private var keepHistoryText = true
+    @AppStorage(GlobalSettings.useClipboardKey) private var useClipboard = true
+    @AppStorage(SecureMode.key) private var secure = false
+
+    /// A storage switch: its own value normally, shown off and locked while Secure mode is on.
+    private func stored(_ value: Binding<Bool>) -> Binding<Bool> {
+        secure ? .constant(false) : value
+    }
 
     var body: some View {
         Section {
-            Toggle(isOn: $saveRecordings) {
+            Toggle(isOn: Binding(get: { secure }, set: { SecureMode.set($0) })) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Secure mode")
+                    Text(SecureMode.isManaged()
+                         ? "Set by your organization."
+                         : "Keeps no copy of what you say, never uses the clipboard, never contacts the Psyflow server, doesn't check for updates on its own, and only loads models made in the US or allied countries.")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .disabled(SecureMode.isManaged())
+            if secure && LlamaCppCleanup.allowedDefaultModel() == nil {
+                Text("AI cleanup is off: no installed cleanup model comes from an allied maker. Instant cleanup still runs.")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        } header: {
+            Text("Security")
+        }
+
+        Section {
+            Toggle(isOn: stored($saveRecordings)) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Save recordings")
                     Text("Keeps each dictation's audio so you can play it back from History.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
-            Toggle(isOn: $logDictatedText) {
+            .disabled(secure)
+            Toggle(isOn: stored($logDictatedText)) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Include dictated text in the log")
                     Text("Helps when something goes wrong. Turn it off if you share psyflow.log in a bug report.")
@@ -35,6 +65,25 @@ struct PrivacySettingsSection: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            .disabled(secure)
+            Toggle(isOn: stored($keepHistoryText)) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Keep dictation text in History")
+                    Text("Off keeps only counts and timings, so paste-last and style learning have nothing to work from.")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .disabled(secure)
+            Toggle(isOn: stored($useClipboard)) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Use the clipboard when text can't be typed")
+                    Text("For when no text field is focused, remote-desktop windows, and undo. Off means Psyflow never touches the clipboard.")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .disabled(secure)
             Button("Show in Finder") { NSWorkspace.shared.open(ModeStore.supportDir) }
                 .buttonStyle(.link)
                 .font(.caption)
@@ -46,21 +95,28 @@ struct PrivacySettingsSection: View {
         }
 
         Section {
-            UsageStatsToggle(usage: usage)
+            if secure {
+                Text("Off. Secure mode never contacts the Psyflow server.")
+                    .foregroundStyle(.secondary)
+            } else {
+                UsageStatsToggle(usage: usage)
 
-            LabeledContent {
-                Button("Manage…", action: onManageLeaderboard)
-            } label: {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Leaderboard")
-                    Text(status).font(.caption).foregroundStyle(.secondary)
+                LabeledContent {
+                    Button("Manage…", action: onManageLeaderboard)
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Leaderboard")
+                        Text(status).font(.caption).foregroundStyle(.secondary)
+                    }
                 }
             }
         } header: {
             Text("Privacy")
         } footer: {
-            Text("Both are off unless you turn them on, and they use separate random IDs that are never sent together.")
-                .font(.caption).foregroundStyle(.secondary)
+            if !secure {
+                Text("Both are off unless you turn them on, and they use separate random IDs that are never sent together.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
         }
     }
 

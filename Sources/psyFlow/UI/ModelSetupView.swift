@@ -4,11 +4,17 @@ import SwiftUI
 /// delete for each tier the Mac can run.
 struct ModelSetupView: View {
     @ObservedObject var manager: ModelManager = .shared
+    @AppStorage(SecureMode.key) private var secure = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("We picked \(manager.recommendedTier.name) for your \(manager.ramGB) GB Mac.")
                 .font(.callout)
+            if secure {
+                Text("Secure mode only loads models made in the US or allied countries. Models marked Blocked won't load, and AI cleanup stays off until an allowed one is in use.")
+                    .font(.caption).foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if let active = manager.activeModel,
                !manager.offeredTiers.contains(where: { manager.isActive($0.kind) }) {
                 Text("In use: your own model, \(active.deletingPathExtension().lastPathComponent). "
@@ -61,7 +67,9 @@ struct ModelSetupView: View {
             ProgressView().controlSize(.small)
             Text("Verifying…").font(.caption).foregroundStyle(.secondary)
         case .ready:
-            if active {
+            if secure && !SecureMode.allows(origin: tier.origin) {
+                Text("Blocked in Secure mode").font(.caption).foregroundStyle(.secondary)
+            } else if active {
                 Text("In use").font(.caption).foregroundStyle(.green)
             } else {
                 Button("Use") { manager.select(tier.kind) }

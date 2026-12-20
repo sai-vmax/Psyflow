@@ -66,6 +66,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         menu.removeAllItems()
 
         addDisabled("Psyflow")
+        if SecureMode.isOn() { addDisabled(SecureMode.isManaged() ? "🔒 Secure mode (set by your organization)" : "🔒 Secure mode") }
         addDisabled("Hold \(hotkeyName) to talk · tap to toggle")
         addDisabled(engineStatus)
         if !AXIsProcessTrusted() {

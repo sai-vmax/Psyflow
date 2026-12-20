@@ -106,14 +106,28 @@ final class GlobalSettings {
     /// off stops saving new recordings and leaves existing ones alone.
     static let saveRecordingsKey = "saveRecordings"
     static func saveRecordings(in defaults: UserDefaults = .standard) -> Bool {
-        defaults.object(forKey: saveRecordingsKey) as? Bool ?? true
+        !SecureMode.isOn(in: defaults) && (defaults.object(forKey: saveRecordingsKey) as? Bool ?? true)
     }
 
     /// Write the start of each dictation's text to psyflow.log. On by default; off logs only
     /// lengths and timings, for people who share their log in bug reports.
     static let logDictatedTextKey = "logDictatedText"
     static func logDictatedText(in defaults: UserDefaults = .standard) -> Bool {
-        defaults.object(forKey: logDictatedTextKey) as? Bool ?? true
+        !SecureMode.isOn(in: defaults) && (defaults.object(forKey: logDictatedTextKey) as? Bool ?? true)
+    }
+
+    /// Keep each dictation's text in History (and so for paste-last and style learning). On by
+    /// default; off keeps only counts and timings.
+    static let keepHistoryTextKey = "keepHistoryText"
+    static func keepHistoryText(in defaults: UserDefaults = .standard) -> Bool {
+        !SecureMode.isOn(in: defaults) && (defaults.object(forKey: keepHistoryTextKey) as? Bool ?? true)
+    }
+
+    /// Put text on the clipboard when it can't be typed: no text field focused, a remote-desktop
+    /// window, or an undo that can't be done in place. On by default.
+    static let useClipboardKey = "clipboardFallback"
+    static func useClipboard(in defaults: UserDefaults = .standard) -> Bool {
+        !SecureMode.isOn(in: defaults) && (defaults.object(forKey: useClipboardKey) as? Bool ?? true)
     }
 
     /// Appends entries that aren't already present; existing entries are left exactly as they are.

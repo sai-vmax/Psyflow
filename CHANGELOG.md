@@ -3,6 +3,15 @@
 Each release has a `## [X.Y.Z]` section. The release workflow copies the section for the tagged
 version into the GitHub release and the in-app update window, so write it for users.
 
+## [Unreleased]
+
+- Secure mode (Settings › Secure mode): one switch that keeps no copy of what you say, never
+  uses the clipboard, never contacts the Psyflow server, skips automatic update checks and only
+  loads models made in the US or allied countries. Organizations can lock it on with a
+  configuration profile (docs/MDM.md).
+- New switches under Stored on this Mac: keep dictation text in History, and use the clipboard
+  when text can't be typed. Both stay on by default.
+
 ## [1.0.6]
 
 - New in Settings › Stored on this Mac: switches for saving recordings and for writing

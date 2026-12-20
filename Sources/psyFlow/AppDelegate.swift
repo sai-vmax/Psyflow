@@ -81,6 +81,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         llama = LlamaCppCleanup.makeDefault()
         dictation.llmCleanup = llama
         ModelManager.shared.onActiveModelChange = { [weak self] in self?.reloadLLM() }
+        // Secure mode changes which models may load, stops sharing and update checks.
+        NotificationCenter.default.addObserver(forName: SecureMode.changed, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.applySecureMode() }
+        }
 
         // Restore the saved input device before building the model so Settings shows it.
         dictation.restorePreferredMic()
@@ -154,9 +158,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return true
     }
 
+    /// Secure mode switched: reload the cleanup model under the origin rule, stop update checks,
+    /// and turn sharing off (leaving the leaderboard deletes what it holds).
+    @MainActor private func applySecureMode() {
+        reloadLLM()
+        updater.applySecureMode()
+        guard SecureMode.isOn() else { return }
+        Task { @MainActor in
+            if UsageClient.shared.isEnabled { await UsageClient.shared.setEnabled(false) }
+            if LeaderboardClient.shared.profile.joined { _ = await LeaderboardClient.shared.leave() }
+        }
+    }
+
     /// Picks up a model downloaded or chosen in Settings without a relaunch.
     private func reloadLLM() {
-        guard let binary = LlamaServer.defaultBinary(), let model = LlamaServer.defaultModel() else {
+        guard let binary = LlamaServer.defaultBinary(), let model = LlamaCppCleanup.allowedDefaultModel() else {
             llama?.server.shutdown()
             llama = nil
             dictation.llmCleanup = nil

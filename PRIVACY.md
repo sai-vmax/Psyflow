@@ -17,6 +17,14 @@ app names, websites, window titles, file names, your name, email, IP address
 (the server does not store it), serial numbers, and timestamps finer than a
 day.
 
+## Secure mode (Settings › Secure mode)
+
+One switch for regulated and defense work. While it's on Psyflow saves no recordings, writes no
+dictated text to History or the log, never uses the clipboard, never contacts the Psyflow server
+(usage stats and the leaderboard are off), doesn't check for updates on its own, and only loads
+models made in the US or an allied country. Organizations can lock it on with a configuration
+profile: see [docs/MDM.md](docs/MDM.md).
+
 ## Anonymous usage stats (Settings › Privacy)
 
 Used only to count how many people use Psyflow and to find what to improve.

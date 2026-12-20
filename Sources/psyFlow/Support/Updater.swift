@@ -24,9 +24,24 @@ final class Updater: NSObject, NSMenuItemValidation {
             Log.info("updates off: no SUPublicEDKey in this build")
             return
         }
+        guard !SecureMode.isOn() else {
+            Log.info("updates off: secure mode")
+            return
+        }
         controller = SPUStandardUpdaterController(startingUpdater: true,
                                                   updaterDelegate: nil,
                                                   userDriverDelegate: nil)
+    }
+
+    /// Turning Secure mode on stops scheduled checks for the rest of this run; off restarts them.
+    func applySecureMode() {
+        if SecureMode.isOn() {
+            controller?.updater.automaticallyChecksForUpdates = false
+        } else if controller == nil {
+            start()
+        } else {
+            controller?.updater.automaticallyChecksForUpdates = true
+        }
     }
 
     /// User-initiated check. Shows the update window, or "you're up to date".
@@ -36,7 +51,7 @@ final class Updater: NSObject, NSMenuItemValidation {
 
     /// "Check for Updates…" for the status menu, or nil when updates are off.
     func menuItem() -> NSMenuItem? {
-        guard isEnabled else { return nil }
+        guard isEnabled, !SecureMode.isOn() else { return nil }
         let item = NSMenuItem(title: "Check for Updates…",
                               action: #selector(checkForUpdates(_:)), keyEquivalent: "")
         item.target = self

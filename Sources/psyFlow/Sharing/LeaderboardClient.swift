@@ -304,6 +304,7 @@ final class LeaderboardClient: ObservableObject {
     /// Joins under `rawName`. The random ID is kept only if the server accepts the name.
     func join(name rawName: String, showChip: Bool = true) async -> JoinResult {
         guard isAvailable else { return .failed("The leaderboard isn't open yet.") }
+        guard !SecureMode.isOn(in: defaults) else { return .failed("Secure mode is on, so Psyflow doesn't contact the leaderboard.") }
         let name: String
         switch NameFilter.validate(rawName) {
         case .success(let n): name = n
@@ -511,6 +512,7 @@ final class LeaderboardClient: ObservableObject {
     /// has passed since the last one and something changed.
     func reportIfDue() async {
         // Each pass sends one request; a long history takes a few, the server allows them.
+        guard !SecureMode.isOn(in: defaults) else { return }
         for _ in 0..<100 {
             guard await sendNext() else { return }
         }

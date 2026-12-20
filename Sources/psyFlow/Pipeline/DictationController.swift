@@ -343,10 +343,18 @@ final class DictationController {
                          chatty: Bool, pressReturn: Bool) -> Delivery {
         if inserter.focusedFieldState() == .notEditable {
             guard !text.isEmpty else { return Delivery() }
+            guard GlobalSettings.useClipboard() else {
+                Log.info("no text field focused — clipboard off, nothing inserted")
+                return Delivery(notice: "Nothing inserted — no text field was focused, and the clipboard is off.")
+            }
             inserter.copyToClipboard(text)
             UsageCounters.shared.insert(.clipboard)
             Log.info("no text field focused — copied to clipboard")
             return Delivery(notice: "Copied to clipboard — no text field was focused.")
+        }
+        if inserter.isRemoteClientFront(), !text.isEmpty, !GlobalSettings.useClipboard() {
+            Log.info("remote-desktop window — clipboard off, nothing inserted")
+            return Delivery(notice: "Nothing inserted — remote-desktop windows need the clipboard, and it's off.")
         }
         var out = text
         var before: String?
@@ -399,11 +407,15 @@ final class DictationController {
            inserter.replaceBeforeCursor(inserted, with: replacement) {
             Log.info("undid AI edit in place")
             last.inserted = replacement
-        } else {
+        } else if GlobalSettings.useClipboard() {
             inserter.copyToClipboard(original)
             Log.info("undo AI edit: couldn't confirm the text at the cursor — copied original")
             post("Original text copied to clipboard.")
             last.inserted = nil
+        } else {
+            Log.info("undo AI edit: couldn't confirm the text at the cursor — clipboard off")
+            post("Couldn't undo in place, and the clipboard is off.")
+            return
         }
         last.text = original
         last.original = nil
@@ -530,7 +542,7 @@ final class DictationController {
                                      characters: text.count,
                                      audioSeconds: audio,
                                      processingSeconds: processing,
-                                     text: text,
+                                     text: GlobalSettings.keepHistoryText() ? text : nil,
                                      audioPath: audioPath,
                                      snippet: isSnippet ? true : nil))
         onDictationLogged?()   // StatsStore isn't observable, so the UI refreshes on this
