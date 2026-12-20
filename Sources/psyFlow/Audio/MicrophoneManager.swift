@@ -24,7 +24,11 @@ enum MicrophoneManager {
         let reason: MicSelection.Reason
     }
 
+    /// Stand-in device list for `--screenshots`, so README images never show real hardware. Nil otherwise.
+    static var demoDevices: [MicDevice]?
+
     static func inputDevices() -> [MicDevice] {
+        if let demoDevices { return demoDevices }
         var addr = AudioObjectPropertyAddress(
             mSelector: kAudioHardwarePropertyDevices,
             mScope: kAudioObjectPropertyScopeGlobal,

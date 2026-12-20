@@ -56,6 +56,8 @@ and the code is open under the GPL so it stays that way.
   from Superwhisper, Wispr Flow, VoiceInk or Handy, right from setup. Nothing you
   already have is changed.
 
+<p align="center"><img src="docs/screenshots/home.png" width="760" alt="Psyflow's home screen: ready to dictate, with words today, time saved and day streak."></p>
+
 ## Contents
 
 - [Zero Trust Dictation](#zero-trust-dictation)
@@ -98,6 +100,8 @@ you have to trust is yourself.
 - **What it keeps, it keeps for you.** History, recordings and the log stay in
   `~/Library/Application Support/psyFlow` on your Mac. You can switch off saving
   recordings or logging dictated text in Settings › Stored on this Mac.
+
+<p align="center"><img src="docs/screenshots/stored-and-privacy.png" width="680" alt="Settings: Stored on this Mac (save recordings, include dictated text in the log) and Privacy (usage stats and leaderboard, both off by default)."></p>
 
 **Check it yourself**
 
@@ -189,29 +193,35 @@ compliance or security team decides how it fits your obligations.
 
 ## How Psyflow compares
 
-| | Psyflow | Wispr Flow | Superwhisper | Handy |
+| | Psyflow | Wispr&nbsp;Flow | Superwhisper | Handy |
 |---|---|---|---|---|
-| Price | **Free** | Free tier; Pro $15/mo or $144/yr | Free tier; Pro $8.49/mo, $84.99/yr or $249.99 lifetime | Free |
-| Free-tier limit | **None** | Weekly word limit | AI modes and Pro models locked | None |
-| Word error rate, same 105 test clips ([how](#benchmarks)) | **6.4%** | 9.0% | Not tested | Not tested |
-| Open source | ✓ GPL-3.0 | ✗ | ✗ | ✓ MIT |
-| Account required | **✗** | ✓ | License key for Pro | ✗ |
-| Speech recognition runs | **On your Mac** | Cloud only | On-device or cloud (best models Pro) | On your Mac |
-| Audio sent to the company | **✗** | ✓ | Only with cloud models | ✗ |
-| Data used for training | **✗** | On by default (opt-out) | ✗ | ✗ |
-| Works offline | **✓** | ✗ | Partly | ✓ |
-| Filler removal / self-corrections | ✓ / ✓ | ✓ / ✓ | Pro / not documented | ✓ / ✗ |
-| AI cleanup | **On your Mac, free** | Cloud | Pro (mostly cloud) | Optional, your own API key |
-| Per-app modes with custom prompts | ✓ | Preset styles | ✓ (AI modes Pro) | One global prompt |
-| Learns your writing style from your history | **✓** | Presets you pick | Not documented | ✗ |
-| Edit selected text by voice | ✓ | Pro | Pro | ✗ |
-| Dictionary / snippets | ✓ / ✓ | ✓ / ✓ | ✓ / replacements | ✓ / ✗ |
-| Corrects misheard names (fuzzy + phonetic) | ✓ | Not documented | Not documented | ✓ |
-| Translate to English | ✓ | Pro | Pro | ✓ |
-| History, stats, leaderboard | ✓ (leaderboard opt-in) | History, stats | History, stats | History (last 5) |
-| Import from other dictation apps | **✓** | Not documented | ✓ | ✗ |
-| Press Enter after dictating | Say "send it", or automatically (in chat apps or always) | By voice, Pro, experimental | Hold Shift | Automatically (setting) |
-| Bluetooth-safe microphone choice | ✓ priority list | Built-in mic option | Mic priority | Experimental AirPods mode |
+| Price | **Free** | Pro&nbsp;$15/mo | Pro&nbsp;from&nbsp;$8.49/mo | Free |
+| Free-tier&nbsp;limit | **None** | Weekly&nbsp;word&nbsp;cap | Pro&nbsp;features&nbsp;locked | None |
+| Word&nbsp;error&nbsp;rate¹ | **6.4%** | 9.0% | Not&nbsp;tested | Not&nbsp;tested |
+| Open&nbsp;source | **✓&nbsp;GPL‑3.0** | ✗ | ✗ | ✓&nbsp;MIT |
+| Account&nbsp;needed | **✗** | ✓ | For&nbsp;Pro | ✗ |
+| Speech&nbsp;recognition | **On&nbsp;your&nbsp;Mac** | Cloud&nbsp;only | Mac&nbsp;or&nbsp;cloud | On&nbsp;your&nbsp;Mac |
+| Audio&nbsp;sent&nbsp;out | **✗** | ✓ | Cloud&nbsp;models | ✗ |
+| Trains&nbsp;on&nbsp;your&nbsp;data | **✗** | Unless&nbsp;you&nbsp;opt&nbsp;out | ✗ | ✗ |
+| Works&nbsp;offline | **✓** | ✗ | Partly | ✓ |
+| Removes&nbsp;fillers | ✓ | ✓ | Pro | ✓ |
+| Handles&nbsp;self-corrections | ✓ | ✓ | Not&nbsp;documented | ✗ |
+| AI&nbsp;cleanup | **On&nbsp;your&nbsp;Mac,&nbsp;free** | Cloud | Pro,&nbsp;mostly&nbsp;cloud | Your&nbsp;own&nbsp;API&nbsp;key |
+| Per-app&nbsp;modes | ✓ | Preset&nbsp;styles | Pro | One&nbsp;global&nbsp;prompt |
+| Learns&nbsp;your&nbsp;writing&nbsp;style | **✓** | Presets | Not&nbsp;documented | ✗ |
+| Edit&nbsp;text&nbsp;by&nbsp;voice | ✓ | Pro | Pro | ✗ |
+| Dictionary | ✓ | ✓ | ✓ | ✓ |
+| Snippets | ✓ | ✓ | Replacements&nbsp;only | ✗ |
+| Fixes&nbsp;misheard&nbsp;names | ✓ | Not&nbsp;documented | Not&nbsp;documented | ✓ |
+| Translate&nbsp;to&nbsp;English | ✓ | Pro | Pro | ✓ |
+| History | ✓ | ✓ | ✓ | Last&nbsp;5 |
+| Stats | ✓ | ✓ | ✓ | ✗ |
+| Leaderboard | Opt-in | ✗ | ✗ | ✗ |
+| Import&nbsp;from&nbsp;other&nbsp;apps | **✓** | Not&nbsp;documented | ✓ | ✗ |
+| Press&nbsp;Enter&nbsp;after | Voice&nbsp;or&nbsp;auto | Voice&nbsp;(Pro,&nbsp;beta) | Hold&nbsp;Shift | Auto&nbsp;setting |
+| Bluetooth-safe&nbsp;mic | Priority&nbsp;list | Built-in&nbsp;mic&nbsp;option | Mic&nbsp;priority | AirPods&nbsp;mode&nbsp;(beta) |
+
+¹ On the same 105 public test clips; see [Benchmarks](#benchmarks).
 
 Checked December 18, 2026 against each app's own pricing page, docs or source code
 ([sources](#comparison-sources)). Spotted something out of date? Please open an issue.
@@ -354,6 +364,9 @@ Don't change anything else on this Mac.
 
 ## Using Psyflow
 
+<p align="center"><img src="docs/screenshots/activity.png" width="760" alt="Activity: words today, this week and all time, time saved, streak, words per minute and top apps."></p>
+
+
 - **Dictate:** hold Right ⌘, speak, release. Tap it once to start hands-free and
   tap again to stop. Press Esc to cancel. The shortcut can be changed.
 - **Corrections:** just say them. "Send the report to Mike, actually no, to
@@ -457,6 +470,8 @@ of inactivity.
 By default Psyflow records from your Mac's built-in or wired microphone, so
 Bluetooth headphones stay in their high-quality mode. You can pick a different
 mic, or an order of preference, in Settings.
+
+<p align="center"><img src="docs/screenshots/cleanup-and-microphone.png" width="680" alt="Settings: cleanup level (None, Light, Standard, Heavy), behavior switches and the microphone priority list."></p>
 
 **Does it work in every app?**
 It types into any app that accepts keyboard input, including browsers, chat apps,

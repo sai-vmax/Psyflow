@@ -26,6 +26,13 @@ if let i = CommandLine.arguments.firstIndex(of: "--sttprobe") {
     ABTest.probeFilesAndExit(modeKey: args[i + 1], paths: Array(args[(i + 2)...]))
 }
 
+// `psyFlow --screenshots <dir>`: README screenshots of the main window, drawn off screen from demo data.
+if let i = CommandLine.arguments.firstIndex(of: "--screenshots") {
+    let args = CommandLine.arguments
+    guard args.count > i + 1 else { print("usage: psyFlow --screenshots <dir>"); exit(2) }
+    Screenshots.runAndExit(outDir: args[i + 1])
+}
+
 // The NSApplication lifecycle is driven manually so this runs both as a bare SwiftPM executable
 // and inside the packaged .app.
 
