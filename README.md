@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="design/banner.png" alt="Psyflow: dictation should be free. On-device speech-to-text for Macs with Apple silicon. No subscription, no word limits, no upsell." width="100%">
+  <img src="design/banner.png" alt="Psyflow: zero trust dictation, cloud-grade accuracy on your Mac. Word error rate on real earnings calls: ElevenLabs 11.2%, Psyflow 12.7%, Deepgram 12.7%, OpenAI 13.4%, Apple 15.5%." width="100%">
 </p>
 
 <p align="center">
@@ -10,24 +10,36 @@
 
 # Psyflow
 
-**Dictation should be free.**
+**Psyflow is zero trust dictation at cloud-grade accuracy, on your Mac.**
 
-Most dictation and speech-to-text apps run on a freemium model: a free tier
-gives you a taste, then word caps and locked features push you toward $10–15 a
-month or a pricey "lifetime" license. Meanwhile the models doing the work can
-run on the Mac you already own, at no cost to anyone.
+**It beats Wispr Flow, OpenAI and Deepgram on accuracy, transcribes in about 130 ms,
+and your voice never leaves your Mac.**
 
-Psyflow doesn't sell anything. There's no free tier because there's no paid
-tier: no word limits, no Pro features, no trial, no account, no upsell. Every
-feature is free for everyone, and the code is open under the GPL so it stays
-that way.
+<sub>Tested December 2026 on 6,485 public speech clips from three standard test sets (105 of them
+for Wispr Flow, as many as its free plan allowed), one run per engine on a Mac Studio: over
+50,000 transcriptions in all. [Method and every number](BENCHMARKS.md).</sub>
 
-Psyflow is dictation for Macs with Apple silicon. Hold a key, talk, let go, and
-clean, punctuated text appears in whatever app you're typing in. Speech
-recognition and cleanup both run on your Mac. Your voice never leaves it.
+Hold a key, talk, let go, and clean, punctuated text appears in whatever app
+you're typing in. Speech recognition and cleanup both run on your Mac's Neural
+Engine, so your voice never reaches us, a cloud provider or anyone else. On public
+tests Psyflow made fewer errors than Wispr Flow (29% fewer on the same clips),
+Deepgram Nova-3 (25% fewer), Apple's newest on-device engine (17% fewer) and OpenAI's
+gpt-transcribe (7% fewer), across 6,485 clips. Only ElevenLabs' newest cloud model
+scored higher. And it's about 4× faster than the cloud, because nothing has to
+travel. ([Benchmarks](#benchmarks))
 
-- **Private by design.** Audio and text stay on your Mac. Works offline after a
-  one-time model download.
+**And dictation should be free.** Most dictation and speech-to-text apps run on a
+freemium model: a free tier gives you a taste, then word caps and locked features
+push you toward $10–15 a month or a pricey "lifetime" license. Psyflow doesn't sell
+anything. There's no free tier because there's no paid tier: no word limits, no
+Pro features, no trial, no account, no upsell. Every feature is free for everyone,
+and the code is open under the GPL so it stays that way.
+
+- **Zero trust by design.** Audio and text stay on your Mac. No account, no server,
+  nobody to trust but you. Works offline after a one-time model download.
+  ([How](#zero-trust-dictation))
+- **Frontier-grade accuracy.** Fewer errors than Wispr Flow, OpenAI, Deepgram and
+  Apple across 6,485 public test clips. ([Benchmarks](#benchmarks))
 - **Cleans up as you speak.** Removes "um" and "uh", stutters and false starts,
   and resolves corrections: *"Monday at 6, wait, no, at 9:30 PM"* becomes
   *"Monday at 9:30 PM"*.
@@ -38,12 +50,17 @@ recognition and cleanup both run on your Mac. Your voice never leaves it.
   code and documents, and can learn how you write in each.
 - **Knows your words.** A personal dictionary fixes names and jargon even when
   they're misheard, and voice snippets expand a short phrase into a full template.
+- **Built for regulated work.** Health care, finance, legal and defense teams can
+  dictate without handing anything to a vendor. ([Details](#built-for-regulated-work))
 - **Switch in a minute.** Bring your dictionary, corrections and snippets over
   from Superwhisper, Wispr Flow, VoiceInk or Handy, right from setup. Nothing you
   already have is changed.
 
 ## Contents
 
+- [Zero Trust Dictation](#zero-trust-dictation)
+- [Benchmarks](#benchmarks)
+- [Built for regulated work](#built-for-regulated-work)
 - [How Psyflow compares](#how-psyflow-compares)
 - [Requirements](#requirements)
 - [Recommended microphones](#recommended-microphones)
@@ -58,12 +75,119 @@ recognition and cleanup both run on your Mac. Your voice never leaves it.
 - [Acknowledgements](#acknowledgements)
 - [License](#license)
 
+## Zero Trust Dictation
+
+Most dictation apps ask you to trust them: your voice goes to their servers, and
+their privacy policy decides what happens next. Psyflow is built so the only one
+you have to trust is yourself.
+
+- **Nothing you dictate leaves your Mac.** Not the audio, not the text, not your
+  dictionary. Not to us, not to a cloud provider, not for training.
+- **No account, no API keys, no server.** There's nothing to sign in to and no
+  backend that ever sees what you said.
+- **Works with the network off.** After the one-time model download it dictates
+  with Wi-Fi off, on a plane, or on a Mac with no internet access at all.
+- **Every connection is listed.** Psyflow goes online only to download its models,
+  to check GitHub for signed updates and, if you turn them on, to send usage counts
+  or join the leaderboard. [PRIVACY.md](PRIVACY.md) lists every field.
+- **You can prove the build.** The code is open source. Every release is built by
+  GitHub Actions with a signed record tying the download to its exact source
+  commit, ships with a software bill of materials, and can't be changed after it's
+  published. Updates are signed. CodeQL, dependency alerts and the
+  [OpenSSF Scorecard](https://sai-vmax.github.io/Psyflow/scorecard/) check every change.
+- **What it keeps, it keeps for you.** History, recordings and the log stay in
+  `~/Library/Application Support/psyFlow` on your Mac. You can switch off saving
+  recordings or logging dictated text in Settings › Stored on this Mac.
+
+**Check it yourself**
+
+1. Turn off Wi-Fi, or block Psyflow in a firewall such as LuLu or Little Snitch,
+   and dictate. It keeps working.
+2. Watch its network connections live: `nettop -p $(pgrep -x psyFlow)`
+3. Check a download was built from this repository:
+   `gh attestation verify Psyflow-X.Y.Z.zip -R sai-vmax/Psyflow`
+
+## Benchmarks
+
+6,485 public speech clips from three standard test sets, every engine on the same
+files, one run each: 51,985 transcriptions in all (Wispr Flow: 105 clips, see below).
+
+**Across all 6,485 clips: ElevenLabs 3.35%, Psyflow 3.93%, OpenAI 4.23%, Apple 4.75%,
+Deepgram 5.21%.** Psyflow's lead over OpenAI, Deepgram and Apple holds in every one of
+1,000 statistical resamples.
+
+Word error rate on public test sets (lower is better). Psyflow ran on a Mac Studio
+with nothing sent anywhere. The cloud services got the same audio files through
+their APIs on December 20, 2026.
+
+| | Real earnings calls | LibriSpeech clean | LibriSpeech other | Time per clip |
+|---|---|---|---|---|
+| **Psyflow** (on your Mac) | **12.7%** | **1.69%** | **3.36%** | **~130 ms** |
+| ElevenLabs Scribe v3 (cloud) | 11.2% | 1.41% | 2.79% | ~500 ms |
+| Deepgram Nova-3 (cloud) | 12.7% | 2.58% | 5.43% | ~515 ms |
+| OpenAI gpt-transcribe (cloud) | 13.4% | 1.72% | 3.81% | ~545 ms |
+| Apple SpeechAnalyzer (on your Mac) | 15.5% | 1.83% | 4.23% | ~140 ms |
+| Apple Dictation engine (on your Mac) | 26.8% | 7.78% | 14.87% | ~250 ms |
+
+- **Real earnings calls** is Earnings-22: 926 clips of company earnings calls, with
+  accents, figures and financial terms. It's the closest of the three to everyday
+  work dictation. Psyflow's verbatim mode scores 11.1% here, level with ElevenLabs.
+- **LibriSpeech** is read audiobook speech (2,620 and 2,939 clips). It's old and
+  public, so cloud models may have been trained on it.
+- **Time per clip** runs from handing over the whole clip to getting the final
+  text. For the cloud services it includes the internet round trip from the test
+  Mac, so yours depends on your connection.
+**Against Wispr Flow.** Wispr Flow has no file API, so it was tested as an app:
+each clip played into its microphone, push-to-talk held, and the pasted text
+captured. Its free plan's weekly word limit allowed 105 clips (35 from each set).
+On those same clips:
+
+| | All 105 clips | Real earnings calls (35) |
+|---|---|---|
+| **Psyflow** | **6.4%** | **13.3%** |
+| Wispr Flow (default settings) | 9.0% | 19.5% |
+
+Wispr Flow's text strayed from what was said about 40% more often. Most of the gap
+comes from its AI cleanup rewording sentences and dropping phrases that were
+spoken. Psyflow keeps your words. From key release to pasted text Wispr Flow took
+0.56 s (median), including its trip to the cloud.
+
+- Both sides are normalized with OpenAI Whisper's English text normalizer, errors
+  are pooled over each set, and every number has a 95% confidence interval.
+  [BENCHMARKS.md](BENCHMARKS.md) has the full method and all results.
+
+## Built for regulated work
+
+What you say into Psyflow never reaches Psyflow's developers, a cloud provider or
+anyone else. There's no account, no server and no vendor holding your data, which
+answers the first question a compliance review asks about a dictation tool.
+
+- **Health care (HIPAA).** A vendor that never creates, receives, keeps or sends
+  patient information isn't a business associate, so dictating into your EHR or
+  email with Psyflow doesn't add a third party to your HIPAA picture.
+- **Finance (FINRA, SEC).** Dictated text goes straight into the app you're using,
+  such as email, a CRM or chat, so it's captured by the archiving and supervision
+  you already run for those channels. No outside service ever holds customer
+  information, so there's no new service provider to vet. Psyflow's own history is
+  not a books-and-records system, and firms that don't want local copies can switch
+  off saving recordings and history.
+- **Legal.** Privileged material stays on the attorney's own machine.
+- **Defense and government.** There's no cloud component, so no server to
+  accredit and no outside service for controlled unclassified information (CUI) to
+  pass through, which matters to contractors working toward CMMC. Once installed it
+  runs fully offline, and every network connection is documented in one file.
+
+Psyflow isn't certified under HIPAA, SOC 2, FINRA or SEC rules, FedRAMP or any other
+framework, has no DoD authority to operate, and none of this is legal advice. Your
+compliance or security team decides how it fits your obligations.
+
 ## How Psyflow compares
 
 | | Psyflow | Wispr Flow | Superwhisper | Handy |
 |---|---|---|---|---|
 | Price | **Free** | Free tier; Pro $15/mo or $144/yr | Free tier; Pro $8.49/mo, $84.99/yr or $249.99 lifetime | Free |
 | Free-tier limit | **None** | Weekly word limit | AI modes and Pro models locked | None |
+| Word error rate, same 105 test clips ([how](#benchmarks)) | **6.4%** | 9.0% | Not tested | Not tested |
 | Open source | ✓ GPL-3.0 | ✗ | ✗ | ✓ MIT |
 | Account required | **✗** | ✓ | License key for Pro | ✗ |
 | Speech recognition runs | **On your Mac** | Cloud only | On-device or cloud (best models Pro) | On your Mac |
@@ -286,7 +410,10 @@ sharing switches send.
 
   Neither ever sends what you said, audio, app names or timestamps. You can see
   the exact data before it's sent, and turning a switch off deletes what was sent.
-- History and recordings are stored in `~/Library/Application Support/psyFlow`.
+- History, recordings and the log are stored in `~/Library/Application Support/psyFlow`
+  and never leave your Mac. Settings › Stored on this Mac can switch off saving
+  recordings and writing dictated text to the log (both on by default). Protect
+  that folder like any other personal files, for example with FileVault.
 
 ## FAQ
 
