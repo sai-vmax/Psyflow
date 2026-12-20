@@ -56,7 +56,21 @@ final class LlamaServer {
         if let finish = choices.first?["finish_reason"] as? String, finish == "length" {
             Log.warn("llama output truncated at max_tokens=\(maxTokens) — increasing the limit may help")
         }
-        return content.trimmingCharacters(in: .whitespacesAndNewlines)
+        return Self.unwrap(content.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    /// Small models sometimes echo the triple quotes or code fence the transcript was wrapped in,
+    /// or put the whole reply in quotes. Strips one such wrapper around the entire reply.
+    static func unwrap(_ reply: String) -> String {
+        var r = reply
+        for fence in ["\"\"\"", "```"] where r.hasPrefix(fence) && r.hasSuffix(fence) && r.count >= fence.count * 2 {
+            r = String(r.dropFirst(fence.count).dropLast(fence.count)).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        for (open, close) in [("\"", "\""), ("“", "”")] where r.count >= 2 && r.hasPrefix(open) && r.hasSuffix(close) {
+            let inner = r.dropFirst().dropLast()
+            if !inner.contains(open) && !inner.contains(close) { r = String(inner) }
+        }
+        return r
     }
 
     // MARK: - Lifecycle

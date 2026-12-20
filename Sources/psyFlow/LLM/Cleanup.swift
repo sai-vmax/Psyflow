@@ -16,6 +16,7 @@ final class BasicCleanup: Cleanup {
         var out = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if mode.smartCleanup {
             out = removeDisfluencies(out)
+            out = SelfCorrection.applyCancellations(out)   // "…, scratch that" needs no LLM
             out = SpokenNumbers.convert(out)   // "twelve thousand five hundred" → "12,500"
             out = applySpokenSymbols(out)      // "he slash she" → "he/she", "9 dash 5" → "9-5"
         }

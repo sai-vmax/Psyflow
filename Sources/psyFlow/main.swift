@@ -33,6 +33,13 @@ if let i = CommandLine.arguments.firstIndex(of: "--screenshots") {
     Screenshots.runAndExit(outDir: args[i + 1])
 }
 
+// `psyFlow --cleanup-eval <model.gguf> <cases.jsonl> <out.jsonl>`: compare cleanup models on fixed cases.
+if let i = CommandLine.arguments.firstIndex(of: "--cleanup-eval") {
+    let args = CommandLine.arguments
+    guard args.count > i + 3 else { print("usage: psyFlow --cleanup-eval <model.gguf> <cases.jsonl> <out.jsonl>"); exit(2) }
+    CleanupEval.runAndExit(model: args[i + 1], casesPath: args[i + 2], outPath: args[i + 3])
+}
+
 // The NSApplication lifecycle is driven manually so this runs both as a bare SwiftPM executable
 // and inside the packaged .app.
 

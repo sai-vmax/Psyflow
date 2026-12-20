@@ -9,6 +9,10 @@ version into the GitHub release and the in-app update window, so write it for us
   today and so matched "today". The leaderboard's week range is labeled "Last 7 days", which is
   what it always counted.
 
+- "Scratch that", "never mind", "forget that" and "cancel that" now drop the sentence they cancel
+  without AI cleanup, so it works on every Mac. AI cleanup can no longer delete words when no
+  correction was spoken, or drop a lone "actually", and stray quotes around its reply are removed.
+
 ## [1.0.7]
 
 - Secure mode (Settings › Secure mode): one switch that keeps no copy of what you say, never

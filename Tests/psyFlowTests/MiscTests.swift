@@ -432,3 +432,34 @@ final class ActivityWindowTests: XCTestCase {
                        "Sunday the 20th counts back to Monday the 14th, not just today")
     }
 }
+
+final class CleanupFixTests: XCTestCase {
+    func testSpokenCancellationsWithoutTheLLM() {
+        XCTAssertEqual(SelfCorrection.applyCancellations("Order pizza for the team. Book the conference room for Tuesday. Scratch that."),
+                       "Order pizza for the team.")
+        XCTAssertEqual(SelfCorrection.applyCancellations("Order pizza. Book the room, scratch that."), "Order pizza.")
+        XCTAssertEqual(SelfCorrection.applyCancellations("Never mind, let's go."), "Never mind, let's go.")
+        XCTAssertEqual(SelfCorrection.applyCancellations("The HbA1c was 6.8 last visit. Forget that."), "")
+        XCTAssertEqual(SelfCorrection.applyCancellations("Scratch that idea, it's great."), "Scratch that idea, it's great.")
+    }
+
+    func testRepliesLoseOnlyAWholeWrapper() {
+        XCTAssertEqual(LlamaServer.unwrap("\"\"\"\nI do not think that works for me.\n\"\"\""), "I do not think that works for me.")
+        XCTAssertEqual(LlamaServer.unwrap("\"Sounds good.\""), "Sounds good.")
+        XCTAssertEqual(LlamaServer.unwrap("He said \"hi\" and \"bye\""), "He said \"hi\" and \"bye\"")
+    }
+
+    func testOverEditingIsCaught() {
+        XCTAssertTrue(LlamaCppCleanup.overEdits(source: "I actually enjoyed the movie a lot.", output: "I enjoyed the movie a lot."))
+        XCTAssertTrue(LlamaCppCleanup.overEdits(source: "So I think we should push the launch to Friday.", output: "push launch Friday"))
+        XCTAssertTrue(LlamaCppCleanup.overEdits(source: "No worries, we can talk tomorrow.", output: "we can talk tomorrow"))
+    }
+
+    func testRealCorrectionsAndFillerRemovalPass() {
+        XCTAssertFalse(LlamaCppCleanup.overEdits(source: "Ship it to Austin, or rather, to Dallas.", output: "Ship it to Dallas."))
+        XCTAssertFalse(LlamaCppCleanup.overEdits(source: "I think, you know, the API is fine.", output: "I think the API is fine."))
+        XCTAssertFalse(LlamaCppCleanup.overEdits(source: "Let me rephrase. The deadline moved to March 3rd.", output: "The deadline moved to March 3rd."))
+        XCTAssertFalse(LlamaCppCleanup.overEdits(source: "Call me at 3, no wait, call me at 4.", output: "Call me at 4."))
+        XCTAssertFalse(LlamaCppCleanup.overEdits(source: "Sounds good.", output: "sounds good"), "casing and punctuation only")
+    }
+}

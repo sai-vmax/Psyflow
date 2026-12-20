@@ -122,6 +122,11 @@ final class LlamaCppCleanup: Cleanup {
             UsageCounters.shared.count(.llmRejectedGuard)
             return nil
         }
+        if Self.overEdits(source: text, output: out) {
+            Log.warn("flow cleanup deleted words without a correction — keeping deterministic text")
+            UsageCounters.shared.count(.llmRejectedGuard)
+            return nil
+        }
         return Self.resnap(SpokenNumbers.convert(out), vocabulary: vocabulary)
     }
 
@@ -153,7 +158,8 @@ final class LlamaCppCleanup: Cleanup {
             UsageCounters.shared.count(.llmRejectedGuard)
             return nil
         }
-        if Self.altersExactTokens(source: text, output: out) || Self.addsContractions(source: text, output: out) {
+        if Self.altersExactTokens(source: text, output: out) || Self.addsContractions(source: text, output: out)
+            || Self.overEdits(source: text, output: out) {
             Log.warn("style cleanup changed exact text or added contractions — keeping deterministic text")
             UsageCounters.shared.count(.llmRejectedGuard)
             return nil
@@ -271,6 +277,35 @@ final class LlamaCppCleanup: Cleanup {
     static func addsContractions(source: String, output: String) -> Bool {
         func n(_ t: String) -> Int { contraction.numberOfMatches(in: t, range: NSRange(t.startIndex..., in: t)) }
         return n(output) > n(source)
+    }
+
+    private static let fillerWords: Set<String> = ["um", "uh", "er", "ah", "hmm", "like", "you", "know", "basically", "literally"]
+    /// Single cue words that are often not corrections ("I actually enjoyed it").
+    private static let loneCues: Set<String> = ["actually", "wait", "sorry", "no"]
+
+    private static func plainWords(_ text: String) -> [String] {
+        text.lowercased().replacingOccurrences(of: "’", with: "'")
+            .components(separatedBy: CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "'@.%:")).inverted)
+            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ".:")) }
+            .filter { !$0.isEmpty }
+    }
+
+    /// True when the model only deleted real words without anything being corrected: either no
+    /// correction was spoken at all, or all it removed was a lone cue word like "actually". Replies
+    /// that rewrite or replace text are left to the other guards.
+    static func overEdits(source: String, output: String) -> Bool {
+        let src = plainWords(source), out = plainWords(output)
+        // Only pure deletions: the reply must be the source with words taken out.
+        var i = 0
+        for w in src where i < out.count && out[i] == w { i += 1 }
+        guard i == out.count else { return false }
+        var removed: [String: Int] = [:]
+        for w in src { removed[w, default: 0] += 1 }
+        for w in out { removed[w, default: 0] -= 1 }
+        let content = removed.filter { $0.value > 0 && !fillerWords.contains($0.key) }.map(\.key)
+        guard !content.isEmpty else { return false }
+        if !SelfCorrection.hasCue(source) { return true }
+        return content.allSatisfy { loneCues.contains($0) }
     }
 
     static func dropsSentenceBreaks(source: String, output: String) -> Bool {
