@@ -46,7 +46,7 @@
   .stat { flex: 1; border-radius: 14px; padding: 12px 14px; background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.08); }
   .stat b { display: block; font-size: 22px; letter-spacing: -.4px; }
   .stat span { font-size: 13px; color: #8b8b94; }
-  .tie { font-size: 15px; color: #b8b8c0; font-style: italic; }
+  .tied .bar { width: 28.1%; background: #5a5f73; }
   .note { font-size: 12px; color: #7c7c85; margin-top: -2px; }
   .card { gap: 11px !important; }
 </style>
@@ -72,17 +72,17 @@
     <!-- bar width = WER / 14 -->
     <div class="row"><div class="name">ElevenLabs<small>cloud</small></div><div class="track"><div class="bar" style="width:23.9%"></div></div><div class="val">3.35%</div></div>
     <div class="row me"><div class="name">Psyflow<small>on your Mac</small></div><div class="track"><div class="bar" style="width:28.1%"></div></div><div class="val">3.93%</div></div>
+    <div class="row tied"><div class="name">Wispr Flow*<small>app, cloud</small></div><div class="track"><div class="bar"></div></div><div class="val">Tied*</div></div>
     <div class="row"><div class="name">OpenAI<small>cloud</small></div><div class="track"><div class="bar" style="width:30.2%"></div></div><div class="val">4.23%</div></div>
     <div class="row"><div class="name">Apple<small>newest engine</small></div><div class="track"><div class="bar" style="width:33.9%"></div></div><div class="val">4.75%</div></div>
     <div class="row"><div class="name">Deepgram<small>cloud</small></div><div class="track"><div class="bar" style="width:37.2%"></div></div><div class="val">5.21%</div></div>
     <div class="row"><div class="name">Apple Dictation<small>built-in</small></div><div class="track"><div class="bar" style="width:96.1%"></div></div><div class="val">13.46%</div></div>
-    <div class="row"><div class="name">Wispr Flow*<small>app, cloud</small></div><div class="tie">Tied with Psyflow on recognition</div><div class="val"></div></div>
     <div class="foot">
       <div class="stat"><b>~130 ms</b><span>to transcribe, on your Mac</span></div>
       <div class="stat"><b>~4× faster</b><span>than the cloud services</span></div>
       <div class="stat"><b>0 bytes</b><span>of your voice sent</span></div>
     </div>
-    <div class="note">* Tested in its app on 105 of the clips (no file API): 6.0% vs Psyflow 6.4%, within the margin of error.</div>
+    <div class="note">* Wispr Flow has no file API, so it was tested in its app on 105 of the clips: 6.0% vs Psyflow 6.4% on the same audio, within the margin of error.</div>
   </div>
 </body>
 </html>
