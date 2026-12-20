@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="design/banner.png" alt="Psyflow: zero trust dictation, cloud-grade accuracy on your Mac. Word error rate on real earnings calls: ElevenLabs 11.2%, Psyflow 12.7%, Deepgram 12.7%, OpenAI 13.4%, Apple 15.5%." width="100%">
+  <img src="design/banner.png" alt="Psyflow: zero trust dictation. Beats Wispr Flow, OpenAI and Deepgram, on your Mac. Word error rate on the same public test clips: ElevenLabs 5.66%, Psyflow 6.43%, OpenAI 6.70%, Deepgram 7.46%, Apple 8.13%, Wispr Flow 8.99%." width="100%">
 </p>
 
 <p align="center">
@@ -128,6 +128,12 @@ their APIs on December 20, 2026.
 | OpenAI gpt-transcribe (cloud) | 13.4% | 1.72% | 3.81% | ~545 ms |
 | Apple SpeechAnalyzer (on your Mac) | 15.5% | 1.83% | 4.23% | ~140 ms |
 | Apple Dictation engine (on your Mac) | 26.8% | 7.78% | 14.87% | ~250 ms |
+| Wispr Flow\* (app, cloud) | 19.5%\* | 2.33%\* | 4.66%\* | ~560 ms\* |
+
+\* Wispr Flow has no file API and its free plan's weekly limit stopped the test at 105 clips
+(35 per set), so its numbers come from that subset. On those same clips Psyflow scored
+13.3%, 1.82% and 3.94%. Wispr Flow's time runs from key release to pasted text, cloud
+trip included. Details [below](#benchmarks) and in [BENCHMARKS.md](BENCHMARKS.md).
 
 - **Real earnings calls** is Earnings-22: 926 clips of company earnings calls, with
   accents, figures and financial terms. It's the closest of the three to everyday
