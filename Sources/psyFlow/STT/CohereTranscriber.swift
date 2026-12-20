@@ -2,8 +2,8 @@ import Foundation
 import FluidAudio
 
 /// Cohere Transcribe 2.0 Nano through FluidAudio (CoreML on the Neural Engine), with automatic
-/// language detection. The model is downloaded from Hugging Face on first use and cached; after
-/// that everything runs offline.
+/// language detection. The model is downloaded on first use from a pinned commit of its Hugging Face
+/// repo, every file checked by SHA-256 (`PinnedSpeechModels`); after that everything runs offline.
 ///
 /// Same shape as `ParakeetTranscriber`: lazy load, status callback, idle unload. `CoherePipeline`
 /// has no `cleanup()`, so unloading just drops the references.
@@ -46,23 +46,33 @@ final class CohereTranscriber: Transcriber {
             // (v3) and decoder (v4) that decode correctly on every Neural Engine (FluidAudio #1242); the
             // "base" set still names the earlier pair, which some chips turn into garbage. The pipeline
             // loads the newest files present.
+            PinnedSpeechModels.keepFluidAudioOffline()
             let base = MLModelConfigurationUtils.defaultModelsDirectory()
             let modelDir = base.appendingPathComponent(repo.folderName)
-            let missing = Self.missingFiles(ModelNames.CohereTranscribe.requiredModelsWithWordTimestamps, in: modelDir)
+            let missing = PinnedSpeechModels.missing(PinnedSpeechModels.cohere, in: modelDir)
             if !missing.isEmpty {
                 // Only touch the network when something is missing, so the model loads offline.
                 onStatus?("Downloading speech model…")
-                Log.info("Cohere: fetching \(missing.sorted().joined(separator: ", "))")
+                Log.info("Cohere: fetching \(missing.count) pinned file(s): \(missing.map(\.path).joined(separator: ", "))")
                 do {
-                    try await ModelHub.download(repo, to: base)
+                    try await PinnedSpeechModels.install(PinnedSpeechModels.cohere, into: modelDir)
                 } catch where Self.canLoadFilesOnDisk(in: modelDir) {
                     Log.warn("Cohere: update failed (\(error.localizedDescription)); using the model files already on disk")
                 }
             }
 
-            let models = try await CoherePipeline.loadModels(
-                encoderDir: modelDir, decoderDir: modelDir, vocabDir: modelDir,
-                model: model, wordTimestamps: false)
+            let loadFromDisk = {
+                try await CoherePipeline.loadModels(encoderDir: modelDir, decoderDir: modelDir, vocabDir: modelDir,
+                                                    model: model, wordTimestamps: false)
+            }
+            let models: CoherePipeline.LoadedModels
+            do {
+                models = try await loadFromDisk()
+            } catch {
+                // A damaged file of the right size: check every file against its pin, fix, retry once.
+                guard try await PinnedSpeechModels.repair(PinnedSpeechModels.cohere, in: modelDir) else { throw error }
+                models = try await loadFromDisk()
+            }
             let pipeline = CoherePipeline()
             withState {
                 self.pipeline = pipeline

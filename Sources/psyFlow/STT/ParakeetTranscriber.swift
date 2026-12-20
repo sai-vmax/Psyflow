@@ -2,7 +2,8 @@ import Foundation
 import FluidAudio
 
 /// In-process Parakeet TDT v3 speech-to-text through FluidAudio (CoreML on the Neural Engine).
-/// The model is downloaded from Hugging Face on first use and cached; after that it runs offline.
+/// The model is downloaded on first use from a pinned commit of its Hugging Face repo, every file
+/// checked by SHA-256 (`PinnedSpeechModels`); after that it runs offline.
 final class ParakeetTranscriber: Transcriber {
     // `asr`, `ready` and `loadTask` are used from the dictation task, the load task and the main
     // thread (idle unload), so they sit behind a lock. The lock is never held across an `await`:
@@ -36,8 +37,25 @@ final class ParakeetTranscriber: Transcriber {
     private func load() async {
         if withState({ asr != nil }) { return }
         do {
-            onStatus?("Downloading speech model (first run)…")
-            let models = try await AsrModels.downloadAndLoad(version: .v3)
+            PinnedSpeechModels.keepFluidAudioOffline()
+            let dir = AsrModels.defaultCacheDirectory(for: .v3)
+            let missing = PinnedSpeechModels.missing(PinnedSpeechModels.parakeet, in: dir)
+            if !missing.isEmpty {
+                onStatus?("Downloading speech model (first run)…")
+                Log.info("Parakeet: fetching \(missing.count) pinned file(s): \(missing.map(\.path).joined(separator: ", "))")
+                do {
+                    try await PinnedSpeechModels.install(PinnedSpeechModels.parakeet, into: dir)
+                } catch where AsrModels.modelsExist(at: dir, version: .v3) {
+                    Log.warn("Parakeet: update failed (\(error.localizedDescription)); using the model files already on disk")
+                }
+            }
+            let models: AsrModels
+            do {
+                models = try await AsrModels.load(from: dir, version: .v3)
+            } catch {
+                guard try await PinnedSpeechModels.repair(PinnedSpeechModels.parakeet, in: dir) else { throw error }
+                models = try await AsrModels.load(from: dir, version: .v3)
+            }
             let manager = AsrManager(config: .default)
             try await manager.loadModels(models)
             withState { asr = manager; ready = true }

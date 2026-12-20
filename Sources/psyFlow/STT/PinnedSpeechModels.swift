@@ -1,4 +1,5 @@
 import Foundation
+import FluidAudio
 
 /// One file of a pinned upstream model, with the size and SHA-256 it must have.
 struct PinnedModelFile: Equatable {
@@ -38,6 +39,13 @@ enum PinnedModelError: LocalizedError {
 /// its pinned SHA-256 before it is used. A file already present at the pinned size is kept, so
 /// installed models load offline and nothing is fetched twice.
 enum PinnedSpeechModels {
+    /// FluidAudio fetches missing or broken models from the repo's latest files by itself. Psyflow
+    /// installs them pinned and checked first, so FluidAudio's own downloads stay off: a damaged
+    /// install fails to load instead of quietly pulling unpinned files.
+    static func keepFluidAudioOffline() {
+        if !ModelHub.offlineMode { ModelHub.offlineMode = true }
+    }
+
     /// Files of `repo` that are missing from `dir` or have the wrong size.
     static func missing(_ repo: PinnedModelRepo, in dir: URL) -> [PinnedModelFile] {
         repo.files.filter { f in
@@ -70,6 +78,22 @@ enum PinnedSpeechModels {
                 try FileManager.default.moveItem(at: tmp, to: dest)
             }
         }
+    }
+
+    /// Files of `repo` in `dir` that are missing or don't match their pinned SHA-256. Reads every
+    /// byte, so it runs only after a load fails.
+    static func damaged(_ repo: PinnedModelRepo, in dir: URL) -> [PinnedModelFile] {
+        repo.files.filter { f in !((try? verify(dir.appendingPathComponent(f.path), f)) ?? false) }
+    }
+
+    /// Replaces damaged files with checked copies from the pin. True when anything was replaced.
+    static func repair(_ repo: PinnedModelRepo, in dir: URL, session: URLSession = .shared) async throws -> Bool {
+        let bad = damaged(repo, in: dir)
+        guard !bad.isEmpty else { return false }
+        Log.warn("\(repo.repo): \(bad.count) file(s) don't match their pins, fetching again: \(bad.map(\.path).joined(separator: ", "))")
+        for f in bad { try? FileManager.default.removeItem(at: dir.appendingPathComponent(f.path)) }
+        try await install(repo, into: dir, session: session)
+        return true
     }
 
     static func verify(_ url: URL, _ file: PinnedModelFile) throws -> Bool {
