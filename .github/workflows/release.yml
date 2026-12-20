@@ -103,6 +103,24 @@ jobs:
         with:
           subject-path: dist/Psyflow-*.zip
 
+      # Software bill of materials: every package the app is built from (from Package.resolved),
+      # published next to the zip and signed against it like the provenance.
+      # Check it with: gh attestation verify Psyflow-X.Y.Z.zip -R sai-vmax/Psyflow --predicate-type https://spdx.dev/Document/v2.3
+      - name: SBOM
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          path: .
+          format: spdx-json
+          output-file: dist/sbom.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+
+      - name: SBOM attestation
+        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        with:
+          subject-path: dist/Psyflow-*.zip
+          sbom-path: dist/sbom.spdx.json
+
       - name: Release notes
         run: |
           # The CHANGELOG section for this version, or the body of a release already made by hand.
@@ -170,7 +188,8 @@ jobs:
         run: |
           ZIP="dist/Psyflow-$VERSION.zip"
           cp "$BUNDLE" "$ZIP.sigstore.json"   # provenance, verifiable offline too
-          ASSETS=("$ZIP" "$ZIP.sig" "$ZIP.sigstore.json" dist/appcast.xml)
+          cp dist/sbom.spdx.json "dist/Psyflow-$VERSION.spdx.json"
+          ASSETS=("$ZIP" "$ZIP.sig" "$ZIP.sigstore.json" "dist/Psyflow-$VERSION.spdx.json" dist/appcast.xml)
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${ASSETS[@]}" --clobber
           else
