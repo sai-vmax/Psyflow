@@ -3,6 +3,11 @@
 Each release has a `## [X.Y.Z]` section. The release workflow copies the section for the tagged
 version into the GitHub release and the in-app update window, so write it for users.
 
+## [Unreleased]
+
+- Settings › Stored on this Mac: switches for saving recordings and for writing dictated
+  text to the log. Both stay on by default; everything they keep stays on your Mac.
+
 ## [1.0.5]
 
 - In Messages and Slack, names and acronyms keep their capitals (Chris, PTO), and

@@ -15,7 +15,36 @@ struct PrivacySettingsSection: View {
         self.onManageLeaderboard = onManageLeaderboard
     }
 
+    @AppStorage(GlobalSettings.saveRecordingsKey) private var saveRecordings = true
+    @AppStorage(GlobalSettings.logDictatedTextKey) private var logDictatedText = true
+
     var body: some View {
+        Section {
+            Toggle(isOn: $saveRecordings) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Save recordings")
+                    Text("Keeps each dictation's audio so you can play it back from History.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Toggle(isOn: $logDictatedText) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Include dictated text in the log")
+                    Text("Helps when something goes wrong. Turn it off if you share psyflow.log in a bug report.")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Button("Show in Finder") { NSWorkspace.shared.open(ModeStore.supportDir) }
+                .buttonStyle(.link)
+                .font(.caption)
+        } header: {
+            Text("Stored on this Mac")
+        } footer: {
+            Text("History, recordings and the log never leave your Mac. Turning a switch off stops saving from now on; what's already there stays until you delete it.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+
         Section {
             UsageStatsToggle(usage: usage)
 

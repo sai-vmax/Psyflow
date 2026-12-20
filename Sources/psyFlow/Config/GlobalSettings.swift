@@ -102,6 +102,20 @@ final class GlobalSettings {
         defaults.object(forKey: sendItKey) as? Bool ?? true
     }
 
+    /// Keep each dictation's audio under recordings/ for the history player. On by default;
+    /// off stops saving new recordings and leaves existing ones alone.
+    static let saveRecordingsKey = "saveRecordings"
+    static func saveRecordings(in defaults: UserDefaults = .standard) -> Bool {
+        defaults.object(forKey: saveRecordingsKey) as? Bool ?? true
+    }
+
+    /// Write the start of each dictation's text to psyflow.log. On by default; off logs only
+    /// lengths and timings, for people who share their log in bug reports.
+    static let logDictatedTextKey = "logDictatedText"
+    static func logDictatedText(in defaults: UserDefaults = .standard) -> Bool {
+        defaults.object(forKey: logDictatedTextKey) as? Bool ?? true
+    }
+
     /// Appends entries that aren't already present; existing entries are left exactly as they are.
     /// Callers dedupe first (see DictationImporter.newEntries). One write for the whole merge.
     func merge(vocabulary: [String], replacements: [Replacement], snippets: [Snippet]) {

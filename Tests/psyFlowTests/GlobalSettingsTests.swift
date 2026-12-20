@@ -58,5 +58,15 @@ final class GlobalSettingsTests: XCTestCase {
         let d = UserDefaults(suiteName: "autoenter-\(UUID())")!
         XCTAssertEqual(GlobalSettings.autoEnter(in: d), .off)
     }
+
+    func testLocalStorageSwitchesDefaultOnAndTurnOff() {
+        let d = UserDefaults(suiteName: "local-storage-\(UUID())")!
+        XCTAssertTrue(GlobalSettings.saveRecordings(in: d))
+        XCTAssertTrue(GlobalSettings.logDictatedText(in: d))
+        d.set(false, forKey: GlobalSettings.saveRecordingsKey)
+        d.set(false, forKey: GlobalSettings.logDictatedTextKey)
+        XCTAssertFalse(GlobalSettings.saveRecordings(in: d))
+        XCTAssertFalse(GlobalSettings.logDictatedText(in: d))
+    }
 }
 

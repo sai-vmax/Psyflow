@@ -240,7 +240,7 @@ final class DictationController {
                     }
 
                     finalText = text
-                    if !text.isEmpty { audioRelPath = self.saveRecording(samples) }
+                    if !text.isEmpty, GlobalSettings.saveRecordings() { audioRelPath = self.saveRecording(samples) }
                 } catch {
                     Log.error("transcription failed: \(error.localizedDescription)")
                     UsageCounters.shared.count(.sttError)
@@ -277,7 +277,11 @@ final class DictationController {
                                   isSnippet: true)
                     accepted = true
                 } else if let textToInsert, !textToInsert.isEmpty || pressReturn {
-                    Log.info("transcribed → \"\(String(textToInsert.prefix(120)))\"")
+                    if GlobalSettings.logDictatedText() {
+                        Log.info("transcribed → \"\(String(textToInsert.prefix(120)))\"")
+                    } else {
+                        Log.info("transcribed → \(textToInsert.count) characters (text not logged)")
+                    }
                     let chatty = (self.activeContext.formatHint ?? "").contains("chat")
                         || ["imessage", "slack"].contains(self.activeMode.key)
                     let delivery = self.deliver(textToInsert, fitToCursor: fitToCursor, vocabulary: vocab,
