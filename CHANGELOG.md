@@ -12,6 +12,8 @@ version into the GitHub release and the in-app update window, so write it for us
 - "Scratch that", "never mind", "forget that" and "cancel that" now drop the sentence they cancel
   without AI cleanup, so it works on every Mac. AI cleanup can no longer delete words when no
   correction was spoken, or drop a lone "actually", and stray quotes around its reply are removed.
+  When no correction is spoken it may not change your words at all: only fillers, stutters,
+  capitals, punctuation and number notation.
 
 ## [1.0.7]
 

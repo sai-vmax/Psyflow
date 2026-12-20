@@ -122,8 +122,8 @@ final class LlamaCppCleanup: Cleanup {
             UsageCounters.shared.count(.llmRejectedGuard)
             return nil
         }
-        if Self.overEdits(source: text, output: out) {
-            Log.warn("flow cleanup deleted words without a correction — keeping deterministic text")
+        if Self.overEdits(source: text, output: out) || Self.changesWordsWithoutCorrection(source: text, output: out) {
+            Log.warn("flow cleanup changed words without a correction — keeping deterministic text")
             UsageCounters.shared.count(.llmRejectedGuard)
             return nil
         }
@@ -159,7 +159,7 @@ final class LlamaCppCleanup: Cleanup {
             return nil
         }
         if Self.altersExactTokens(source: text, output: out) || Self.addsContractions(source: text, output: out)
-            || Self.overEdits(source: text, output: out) {
+            || Self.overEdits(source: text, output: out) || Self.changesWordsWithoutCorrection(source: text, output: out) {
             Log.warn("style cleanup changed exact text or added contractions — keeping deterministic text")
             UsageCounters.shared.count(.llmRejectedGuard)
             return nil
@@ -306,6 +306,27 @@ final class LlamaCppCleanup: Cleanup {
         guard !content.isEmpty else { return false }
         if !SelfCorrection.hasCue(source) { return true }
         return content.allSatisfy { loneCues.contains($0) }
+    }
+
+    private static let singleFillers: Set<String> = ["um", "uh", "er", "ah", "hmm", "like", "basically", "literally"]
+
+    /// With no correction spoken, the reply may only drop fillers ("um", "like", "you know") and
+    /// stutters ("the, the"), and change casing, punctuation and number notation. True when it
+    /// changed, added or dropped any other word: it rewrote what was said.
+    static func changesWordsWithoutCorrection(source: String, output: String) -> Bool {
+        guard !SelfCorrection.hasCue(source) else { return false }
+        let src = plainWords(SpokenNumbers.convert(source)), out = plainWords(SpokenNumbers.convert(output))
+        var i = 0, j = 0
+        while i < src.count {
+            if j < out.count && src[i] == out[j] { i += 1; j += 1; continue }
+            let w = src[i]
+            if singleFillers.contains(w) { i += 1; continue }
+            if w == "you", i + 1 < src.count, src[i + 1] == "know" { i += 2; continue }
+            if i > 0 && src[i - 1] == w { i += 1; continue }               // "the, the"
+            if i + 1 < src.count && src[i + 1] == w { i += 1; continue }   // "it's it's"
+            return true
+        }
+        return j < out.count   // anything left over is an added word
     }
 
     static func dropsSentenceBreaks(source: String, output: String) -> Bool {

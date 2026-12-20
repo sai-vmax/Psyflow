@@ -463,3 +463,24 @@ final class CleanupFixTests: XCTestCase {
         XCTAssertFalse(LlamaCppCleanup.overEdits(source: "Sounds good.", output: "sounds good"), "casing and punctuation only")
     }
 }
+
+final class NoRewriteGuardTests: XCTestCase {
+    func testRewritesWithoutACorrectionAreCaught() {
+        let src = "Usually in the HVAC space, owners are approached all day left and right by people trying to buy them out."
+        XCTAssertTrue(LlamaCppCleanup.changesWordsWithoutCorrection(source: src,
+            output: "Usually in the HVAC space, owners are approached all day and night by people trying to buy them out."))
+        XCTAssertTrue(LlamaCppCleanup.changesWordsWithoutCorrection(source: src,
+            output: "Owners approached all day by people trying buy them out."))
+    }
+
+    func testFillersStuttersCasingAndNumbersAreAllowed() {
+        XCTAssertFalse(LlamaCppCleanup.changesWordsWithoutCorrection(source: "We, we need to finalize the, the budget today.",
+                                                                     output: "We need to finalize the budget today."))
+        XCTAssertFalse(LlamaCppCleanup.changesWordsWithoutCorrection(source: "I was like thinking we could, you know, move the offsite.",
+                                                                     output: "I was thinking we could move the offsite."))
+        XCTAssertFalse(LlamaCppCleanup.changesWordsWithoutCorrection(source: "Running ten minutes late. Grab a table.",
+                                                                     output: "running 10 minutes late, grab a table"))
+        XCTAssertFalse(LlamaCppCleanup.changesWordsWithoutCorrection(source: "Call me at 3, no wait, call me at 4.",
+                                                                     output: "Call me at 4."), "corrections are judged by the other guards")
+    }
+}
