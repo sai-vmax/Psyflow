@@ -4,6 +4,9 @@ import Foundation
 /// Examples: "twelve thousand five hundred" → "12,500", "forty five percent" → "45%",
 /// "at eight thirty" → "at 8:30", "45 dollars and 50 cents" → "$45.50", "8 p.m." → "8 PM".
 ///
+/// Version numbers: "one point oh point eight" and the speech model's "1.0 point eight" → "1.0.8",
+/// "version three" → "version 3", "v 1.0.2" → "v1.0.2", "V three" → "V3".
+///
 /// Conservative where a reading is ambiguous. Lone words one to nine stay words ("one of us")
 /// unless a time marker follows. Hour+minute pairs convert only after at/by/around or before
 /// AM/PM/o'clock. A number phrase never crosses punctuation ("eight. Point five" is not "8.5").
@@ -29,7 +32,8 @@ enum SpokenNumbers {
         var out: [String] = []
         var i = 0
         while i < words.count {
-            if let (phrase, consumed) = parseDigitRun(words, from: i)
+            if let (phrase, consumed) = parseNumeralPoint(words, from: i)
+                ?? parseDigitRun(words, from: i)
                 ?? parseOrdinal(words, from: i)
                 ?? parseTime(words, from: i)
                 ?? parseYear(words, from: i)
@@ -41,7 +45,103 @@ enum SpokenNumbers {
                 i += 1
             }
         }
-        return canonicalTimes(convertCurrency(out.joined(separator: " ")))
+        return joinVersionPrefix(canonicalTimes(convertCurrency(out.joined(separator: " "))))
+    }
+
+    // MARK: - Version numbers
+
+    private static let versionCues: Set<String> = ["version", "v"]
+    /// After "oh" these make it an exclamation, not a zero: "two point oh my god".
+    private static let ohExclamations: Set<String> = [
+        "my", "no", "yeah", "yes", "well", "god", "gosh", "boy", "wait", "man", "okay", "ok",
+        "right", "really", "wow", "dear", "sorry", "nice", "shit", "damn", "so", "i", "hey", "and",
+    ]
+    private static let numeral = try! NSRegularExpression(pattern: #"^\d+(?:\.\d+)*$"#)
+    /// "v 1.0.2" → "v1.0.2", "Parakeet V 3" → "Parakeet V3".
+    private static let spacedVersionPrefix = try! NSRegularExpression(pattern: #"(?<![\w.])([vV])\s+(?=\d+(?:\.\d+)*\b(?![,\d]))"#)
+
+    static func joinVersionPrefix(_ text: String) -> String {
+        rewriting(spacedVersionPrefix, in: text) { g in g[0] }
+    }
+
+    /// Digit words after "point", read one by one: "one four" → "14". "oh" counts as zero
+    /// unless an exclamation follows it. Returns the digits, the next index and whether the
+    /// run ended at punctuation.
+    private static func digitWords(_ words: [String], from start: Int) -> (String, Int, Bool)? {
+        var digits = ""
+        var j = start
+        while j < words.count {
+            let w = word(words, j)
+            if let d = units[w], d <= 9 {
+                digits += String(d)
+            } else if w == "oh", trailing(words, j).isEmpty && j + 1 < words.count
+                        ? !ohExclamations.contains(word(words, j + 1)) : true {
+                digits += "0"
+            } else {
+                break
+            }
+            j += 1
+            if !trailing(words, j - 1).isEmpty { return (digits, j, true) }
+        }
+        return digits.isEmpty ? nil : (digits, j, false)
+    }
+
+    /// A two-digit version part: "fifteen", "twenty one".
+    private static func twoDigitPart(_ words: [String], from start: Int) -> (String, Int, Bool)? {
+        guard start < words.count else { return nil }
+        let w = word(words, start)
+        if let u = units[w], u >= 10 { return (String(u), start + 1, !trailing(words, start).isEmpty) }
+        guard let t = tens[w] else { return nil }
+        if trailing(words, start).isEmpty, start + 1 < words.count, let u = units[word(words, start + 1)], (1...9).contains(u) {
+            return (String(t + u), start + 2, !trailing(words, start + 1).isEmpty)
+        }
+        return (String(t), start + 1, !trailing(words, start).isEmpty)
+    }
+
+    /// One part after "point": a figure ("8"), digit words ("eight", "oh five"), or, when the
+    /// number is a version, two-digit words ("fifteen").
+    private static func pointPart(_ words: [String], from start: Int, version: Bool) -> (String, Int, Bool)? {
+        guard start < words.count else { return nil }
+        let raw = words[start].trimmingCharacters(in: CharacterSet(charactersIn: ",.!?;:"))
+        if raw.allSatisfy(\.isNumber), !raw.isEmpty, raw.count <= 3 {
+            return (raw, start + 1, !trailing(words, start).isEmpty)
+        }
+        if let d = digitWords(words, from: start) { return d }
+        return version ? twoDigitPart(words, from: start) : nil
+    }
+
+    /// Parts joined by "point" from `start` (which must be "point"). Two-digit word parts count
+    /// only for versions: after "version"/"v", in a number already holding a dot, or when
+    /// another point follows ("ten point fifteen point seven").
+    private static func pointParts(_ words: [String], from start: Int, version cue: Bool) -> ([String], Int, Bool) {
+        var parts: [String] = []
+        var k = start
+        while k < words.count, word(words, k) == "point", trailing(words, k).isEmpty {
+            var part = pointPart(words, from: k + 1, version: cue || !parts.isEmpty)
+            if part == nil, let p = twoDigitPart(words, from: k + 1), !p.2, p.1 < words.count,
+               word(words, p.1) == "point", trailing(words, p.1).isEmpty,
+               pointPart(words, from: p.1 + 1, version: true) != nil {
+                part = p
+            }
+            guard let (digits, next, punct) = part else { break }
+            parts.append(digits)
+            k = next
+            if punct { return (parts, k, true) }
+        }
+        return (parts, k, false)
+    }
+
+    /// A figure the speech model wrote, followed by spoken parts: "1.0 point eight" → "1.0.8",
+    /// "4 point 5" → "4.5".
+    private static func parseNumeralPoint(_ words: [String], from start: Int) -> (String, Int)? {
+        let first = words[start]
+        guard start + 1 < words.count,
+              numeral.firstMatch(in: first, range: NSRange(location: 0, length: (first as NSString).length)) != nil
+        else { return nil }
+        let cue = first.contains(".") || (start > 0 && versionCues.contains(word(words, start - 1)))
+        let (parts, next, _) = pointParts(words, from: start + 1, version: cue)
+        guard !parts.isEmpty else { return nil }
+        return (([first] + parts).joined(separator: ".") + trailing(words, next - 1), next - start)
     }
 
     // MARK: - Currency
@@ -360,22 +460,23 @@ enum SpokenNumbers {
         guard sawAny else { return nil }
         total += current
 
-        // "point five six" → ".56", read digit by digit. Stops at any punctuation.
+        // "point five six" → ".56", read digit by digit; more points make a version, "2.3.1".
+        // Stops at any punctuation.
         var decimals = ""
-        if !endedAtPunct, i < words.count, word(words, i) == "point", trailing(words, i).isEmpty {
-            var j = i + 1
-            var digits = ""
-            while j < words.count, let d = units[word(words, j)], d <= 9 {
-                digits += String(d)
-                let punct = !trailing(words, j).isEmpty
-                j += 1
-                if punct { endedAtPunct = true; break }
+        let versionCue = start > 0 && versionCues.contains(word(words, start - 1))
+        if !endedAtPunct, i < words.count {
+            let (parts, next, punct) = pointParts(words, from: i, version: versionCue)
+            if !parts.isEmpty {
+                decimals = parts.map { "." + $0 }.joined()
+                wordCount += next - i
+                i = next
+                endedAtPunct = punct
             }
-            if !digits.isEmpty { decimals = "." + digits; wordCount += 1 + digits.count; i = j }
         }
 
-        // A lone small number word stays a word unless a money word follows ("five dollars").
-        if wordCount == 1, total < 10, decimals.isEmpty {
+        // A lone small number word stays a word unless a money word follows ("five dollars")
+        // or it's a version ("version three").
+        if wordCount == 1, total < 10, decimals.isEmpty, !versionCue {
             let next = i < words.count ? word(words, i) : ""
             if !moneyWords.contains(next) { return nil }
         }

@@ -12,6 +12,43 @@ final class SpokenNumbersTests: XCTestCase {
         XCTAssertEqual(SpokenNumbers.convert("rated four point five stars"), "rated 4.5 stars")
         XCTAssertEqual(SpokenNumbers.convert("pi is three point one four"), "pi is 3.14")
     }
+    func testVersionNumbers() {
+        // What the speech model actually wrote: the first part as figures, the rest as words.
+        XCTAssertEqual(SpokenNumbers.convert("Before we do the 1.0 point eight update"), "Before we do the 1.0.8 update")
+        XCTAssertEqual(SpokenNumbers.convert("push out an update v 1.0 point two for this?"), "push out an update v1.0.2 for this?")
+        XCTAssertEqual(SpokenNumbers.convert("do a 1.0 point three with all the fixes"), "do a 1.0.3 with all the fixes")
+        XCTAssertEqual(SpokenNumbers.convert("ship 1.0 point 8 today"), "ship 1.0.8 today")
+        XCTAssertEqual(SpokenNumbers.convert("ship 1 point 0 point 8."), "ship 1.0.8.")
+        // All words.
+        XCTAssertEqual(SpokenNumbers.convert("one point oh point eight"), "1.0.8")
+        XCTAssertEqual(SpokenNumbers.convert("release one point zero point eight."), "release 1.0.8.")
+        XCTAssertEqual(SpokenNumbers.convert("version two point three point one"), "version 2.3.1")
+        XCTAssertEqual(SpokenNumbers.convert("version ten point one point twelve"), "version 10.1.12")
+        XCTAssertEqual(SpokenNumbers.convert("on macOS ten point fifteen point seven"), "on macOS 10.15.7")
+        XCTAssertEqual(SpokenNumbers.convert("pi is three point fourteen"), "pi is three point 14", "ambiguous, left as before")
+        XCTAssertEqual(SpokenNumbers.convert("version three point two"), "version 3.2")
+        XCTAssertEqual(SpokenNumbers.convert("upgrade to version three"), "upgrade to version 3")
+        XCTAssertEqual(SpokenNumbers.convert("We recently just released two point oh of it"), "We recently just released 2.0 of it")
+        XCTAssertEqual(SpokenNumbers.convert("we're on two point oh, finally"), "we're on 2.0, finally")
+        XCTAssertEqual(SpokenNumbers.convert("go to v two point one"), "go to v2.1")
+        XCTAssertEqual(SpokenNumbers.convert("running Parakeet V three and"), "running Parakeet V3 and")
+        XCTAssertEqual(SpokenNumbers.convert("is it still V two or V 2.5?"), "is it still V2 or V2.5?")
+        XCTAssertEqual(SpokenNumbers.convert("a V 8 engine"), "a V8 engine")
+        XCTAssertEqual(SpokenNumbers.convert("TV 4,000 units"), "TV 4,000 units")
+    }
+    func testVersionRulesLeaveOtherNumbersAlone() {
+        XCTAssertEqual(SpokenNumbers.convert("three point five million dollars"), "$3.5 million")
+        XCTAssertEqual(SpokenNumbers.convert("4 point 5 percent"), "4.5%")
+        XCTAssertEqual(SpokenNumbers.convert("zero point oh five"), "0.05")
+        XCTAssertEqual(SpokenNumbers.convert("he's a two point guard"), "he's a two point guard")
+        XCTAssertEqual(SpokenNumbers.convert("we made 2 points"), "we made 2 points")
+        XCTAssertEqual(SpokenNumbers.convert("that's my 1 point"), "that's my 1 point")
+        XCTAssertEqual(SpokenNumbers.convert("it was two point oh my god"), "it was two point oh my god")
+        XCTAssertEqual(SpokenNumbers.convert("we sold two. Point eight was next"), "we sold two. Point eight was next")
+        XCTAssertEqual(SpokenNumbers.convert("see you at 8.30"), "see you at 8:30")
+        XCTAssertEqual(SpokenNumbers.convert("the version you sent"), "the version you sent")
+        XCTAssertEqual(SpokenNumbers.convert("one version of it"), "one version of it")
+    }
     func testPercent() {
         XCTAssertEqual(SpokenNumbers.convert("revenue grew forty five percent this year"),
                        "revenue grew 45% this year")

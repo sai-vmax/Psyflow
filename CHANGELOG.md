@@ -15,6 +15,9 @@ version into the GitHub release and the in-app update window, so write it for us
   the oldest day, and "This month" is labeled "Last 30 days", which is what it counts. Time saved
   on Activity adds up day by day, so it matches the leaderboard exactly.
 
+- Version numbers come out as written: "one point oh point eight" and "1.0 point eight" → 1.0.8,
+  "two point oh" → 2.0, "version three" → version 3, "V three" → V3.
+
 - "Scratch that", "never mind", "forget that" and "cancel that" now drop the sentence they cancel
   without AI cleanup, so it works on every Mac. AI cleanup can no longer delete words when no
   correction was spoken, or drop a lone "actually", and stray quotes around its reply are removed.
