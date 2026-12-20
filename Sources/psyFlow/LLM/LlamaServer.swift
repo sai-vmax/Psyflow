@@ -61,6 +61,12 @@ final class LlamaServer {
 
     // MARK: - Lifecycle
 
+    /// Starts the server (or keeps it alive) in the background, so the model loads while the
+    /// person is still talking instead of after they let go.
+    func prewarm() {
+        Task { if await self.ensureRunning() { self.scheduleIdleUnload() } }
+    }
+
     /// Points the server at another model. A running server is stopped and started again with it;
     /// otherwise the next request starts it.
     func switchModel(to url: URL) {

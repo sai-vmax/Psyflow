@@ -9,6 +9,8 @@ final class LlamaCppCleanup: Cleanup {
 
     init(server: LlamaServer) { self.server = server }
 
+    func prewarm() { server.prewarm() }
+
     /// Appended to every system prompt so notation matches the deterministic stage.
     private static let notationRules =
         "\n\nFormatting rules: write money as $45, $45.50, or $15 million (never spelled out); keep "

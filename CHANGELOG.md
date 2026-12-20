@@ -9,6 +9,9 @@ version into the GitHub release and the in-app update window, so write it for us
   uses the clipboard, never contacts the Psyflow server, skips automatic update checks and only
   loads models made in the US or allied countries. Organizations can lock it on with a
   configuration profile (docs/MDM.md).
+- Faster on long or chatty dictations. The AI cleanup model starts loading as soon as you
+  press the key, so it's ready when you let go, and each AI pass has a time budget: if it runs
+  over, Psyflow types the instant text instead of making you wait.
 - New switches under Stored on this Mac: keep dictation text in History, and use the clipboard
   when text can't be typed. Both stay on by default.
 

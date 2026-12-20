@@ -84,6 +84,11 @@ final class DictationController {
             activeContext.selection = context.selectedText()
         }
         Log.info("mode='\(activeMode.name)' app=\(activeContext.appName ?? "?") url=\(activeContext.url ?? "-") cmd=\(activeMode.commandMode) sel=\(activeContext.selection?.count ?? 0)")
+        // Load the cleanup model while the person talks when this dictation is sure to use it.
+        if let llama = llmCleanup as? LlamaCppCleanup,
+           Self.willUseLLM(mode: activeMode, level: GlobalSettings.cleanupLevel()) {
+            llama.prewarm()
+        }
 
         media.pauseForDictation()
         do {
@@ -199,16 +204,24 @@ final class DictationController {
                         llmUsed = true
                         if self.activeContext.formatHint == "email" { UsageCounters.shared.count(.emailFormat) }
                         if self.activeMode.translateToEnglish { UsageCounters.shared.count(.translate) }
-                        text = await llm.process(text, mode: effective,
-                                                 context: self.activeContext.selection,
-                                                 hint: self.activeContext.formatHint)
+                        let input = text, mode = effective
+                        let selection = self.activeContext.selection, hint = self.activeContext.formatHint
+                        let budget = LLMBudget.prompt(words: Self.wordCount(input))
+                        let r = await withDeadline(seconds: budget) {
+                            await llm.process(input, mode: mode, context: selection, hint: hint)
+                        }
+                        if let out = r.value { text = out } else if r.timedOut { Self.overBudget("prompt", budget) }
                     } else if llmEligible, effective.aiTone, let card = styleCard, !card.examples.isEmpty,
                               let llama = self.llmCleanup as? LlamaCppCleanup, llama.isReady {
                         // Opt-in tone pass: adjusts casing and punctuation using past dictations in
                         // this context as few-shot examples. Replaces the flow pass below.
                         llmUsed = true; UsageCounters.shared.count(.styleMatchPass)
-                        if let toned = await llama.styleClean(text, examples: card.examples,
-                                                              vocabulary: effective.vocabulary) { text = toned }
+                        let input = text, vocab = effective.vocabulary
+                        let budget = LLMBudget.tone(words: Self.wordCount(input))
+                        let r = await withDeadline(seconds: budget) {
+                            await llama.styleClean(input, examples: card.examples, vocabulary: vocab)
+                        }
+                        if let toned = r.value { text = toned } else if r.timedOut { Self.overBudget("tone", budget) }
                     } else if llmEligible, effective.smartCleanup,
                               cleanupLevel.runsFlowPass(cueSpoken: SelfCorrection.hasCue(text)),
                               let llama = self.llmCleanup as? LlamaCppCleanup, llama.isReady {
@@ -216,7 +229,10 @@ final class DictationController {
                         // dictation, Standard only when a correction cue was spoken, so plain
                         // dictation stays instant.
                         llmUsed = true; UsageCounters.shared.count(.selfCorrectionPass)
-                        if let cleaned = await llama.flowClean(text, vocabulary: effective.vocabulary) { text = cleaned }
+                        let input = text, vocab = effective.vocabulary
+                        let budget = LLMBudget.selfCorrection(words: Self.wordCount(input))
+                        let r = await withDeadline(seconds: budget) { await llama.flowClean(input, vocabulary: vocab) }
+                        if let cleaned = r.value { text = cleaned } else if r.timedOut { Self.overBudget("self-correction", budget) }
                     }
                     if llmUsed { UsageCounters.shared.latency(.llm, since: llmStart) }
                     // Command-mode output replaces a selection, so there is no earlier text to restore.
@@ -336,6 +352,24 @@ final class DictationController {
         var inserted: String?
         var before: String?    // text that was before the cursor, when it could be read
         var notice: String?
+    }
+
+    /// Whether a dictation in `mode` may run an AI pass, so the model should start loading at key
+    /// press. Standard counts: a spoken correction ("wait, no") needs the model, and a cold start
+    /// after release would blow the self-correction budget.
+    static func willUseLLM(mode: Mode, level: CleanupLevel) -> Bool {
+        mode.commandMode || mode.aiTone || !mode.prompt.isEmpty || mode.translateToEnglish
+            || level == .standard || level == .heavy
+    }
+
+    static func wordCount(_ text: String) -> Int {
+        text.split { $0 == " " || $0 == "\n" }.count
+    }
+
+    /// An AI pass ran past its budget: the instant text goes in instead.
+    static func overBudget(_ pass: String, _ budget: Double) {
+        Log.info(String(format: "%@ pass over its %.1f s budget — using the instant text", pass, budget))
+        UsageCounters.shared.count(.llmFallback)
     }
 
     /// Inserts at the cursor, or copies to the clipboard when no text field has focus. Main thread.

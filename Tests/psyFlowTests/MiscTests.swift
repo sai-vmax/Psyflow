@@ -319,3 +319,41 @@ final class SelfCorrectionCueTests: XCTestCase {
         XCTAssertFalse(SelfCorrection.hasCue("I know the answer."))
     }
 }
+
+final class LLMSpeedTests: XCTestCase {
+    func testDeadlineReturnsAFastResult() async {
+        let r = await withDeadline(seconds: 1.0) { () async -> String? in "done" }
+        XCTAssertEqual(r.value, "done")
+        XCTAssertFalse(r.timedOut)
+    }
+
+    func testDeadlineGivesUpOnASlowResult() async {
+        let start = Date()
+        let r = await withDeadline(seconds: 0.1) { () async -> String? in
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            return Task.isCancelled ? nil : "late"
+        }
+        XCTAssertNil(r.value)
+        XCTAssertTrue(r.timedOut)
+        XCTAssertLessThan(Date().timeIntervalSince(start), 1.0, "the slow side is cancelled, not waited for")
+    }
+
+    func testBudgetsGrowWithLengthAndStayCapped() {
+        XCTAssertLessThan(LLMBudget.tone(words: 5), LLMBudget.tone(words: 40))
+        XCTAssertEqual(LLMBudget.tone(words: 10_000), 2.5)
+        XCTAssertEqual(LLMBudget.selfCorrection(words: 10_000), 5.0)
+        XCTAssertEqual(LLMBudget.prompt(words: 10_000), 8.0)
+        XCTAssertLessThan(LLMBudget.tone(words: 20), LLMBudget.selfCorrection(words: 20),
+                          "the tone pass is optional polish, so it gets the tightest budget")
+    }
+
+    func testPrewarmOnlyWhenAnAIPassCanRun() {
+        let plain = Mode(key: "default", name: "Default")
+        XCTAssertFalse(DictationController.willUseLLM(mode: plain, level: .none))
+        XCTAssertFalse(DictationController.willUseLLM(mode: plain, level: .light))
+        XCTAssertTrue(DictationController.willUseLLM(mode: plain, level: .standard))
+        XCTAssertTrue(DictationController.willUseLLM(mode: plain, level: .heavy))
+        var chat = plain; chat.aiTone = true
+        XCTAssertTrue(DictationController.willUseLLM(mode: chat, level: .light))
+    }
+}
