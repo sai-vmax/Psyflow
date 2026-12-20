@@ -84,7 +84,12 @@ final class DictationController {
             activeContext.selection = context.selectedText()
         }
         Log.info("mode='\(activeMode.name)' app=\(activeContext.appName ?? "?") url=\(activeContext.url ?? "-") cmd=\(activeMode.commandMode) sel=\(activeContext.selection?.count ?? 0)")
-        // Load the cleanup model while the person talks when this dictation is sure to use it.
+        // Code mode: identifiers on screen, so "get user by id" can come out as getUserById.
+        if activeMode.key == "code", !SecureMode.isOn() {
+            activeContext.codeIdentifiers = CodeDictation.identifiers(in: context.focusedText() ?? "")
+            Log.info("code: \(activeContext.codeIdentifiers.count) identifier(s) on screen")
+        }
+        // Load the cleanup model while the person talks when this dictation may use it.
         if let llama = llmCleanup as? LlamaCppCleanup,
            Self.willUseLLM(mode: activeMode, level: GlobalSettings.cleanupLevel()) {
             llama.prewarm()
@@ -253,6 +258,10 @@ final class DictationController {
                        self.activeMode.scriptEnabled, !self.activeMode.script.isEmpty,
                        let scripted = await self.runModeScript(self.activeMode.script, text: text), !scripted.isEmpty {
                         text = scripted
+                    }
+
+                    if self.activeMode.key == "code", !text.isEmpty, openTarget == nil {
+                        text = CodeDictation.apply(text, identifiers: self.activeContext.codeIdentifiers)
                     }
 
                     finalText = text

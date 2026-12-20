@@ -10,6 +10,7 @@ struct DictationContext {
     var fieldRole: String?      // AX role of the focused element
     var fieldLabel: String?     // first of the field's title, description, placeholder
     var selection: String?      // selected text when dictation started
+    var codeIdentifiers: [String] = []   // code mode: identifiers visible in the focused editor
 }
 
 final class ContextDetector {
@@ -85,6 +86,19 @@ final class ContextDetector {
             || label.contains("comment") || label.contains("chat")    { return "a chat message" }
         if label.contains("password")                                 { return nil } // never reformat
         return nil
+    }
+
+    /// All text in the focused element (an editor's visible document, for example), capped.
+    /// VS Code-based editors expose it only with "Screen Reader Optimized" turned on.
+    func focusedText(maxCharacters: Int = 300_000) -> String? {
+        let system = AXUIElementCreateSystemWide()
+        var focused: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(system, kAXFocusedUIElementAttribute as CFString, &focused) == .success,
+              let element = focused else { return nil }
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element as! AXUIElement, kAXValueAttribute as CFString, &value) == .success,
+              let s = value as? String, !s.isEmpty else { return nil }
+        return s.count > maxCharacters ? String(s.prefix(maxCharacters)) : s
     }
 
     /// Selected text in the focused element, if the app exposes it through Accessibility.

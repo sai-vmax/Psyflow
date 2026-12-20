@@ -26,7 +26,10 @@ final class LlamaCppCleanup: Cleanup {
         + "words (wait, no, actually, scratch that). Keep everything the correction didn't replace, and when "
         + "the correction says \"it\" for something named earlier, keep that name. Examples: \"meet Monday "
         + "at 6 PM, wait, no, at 9:30 PM\" → \"meet Monday at 9:30 PM\"; \"send the report to Mike, "
-        + "actually no, send it to Sarah\" → \"send the report to Sarah\"."
+        + "actually no, send it to Sarah\" → \"send the report to Sarah\". "
+        + "A cue word on its own is not a correction: keep \"I actually enjoyed it\" and \"no worries\" as "
+        + "they are. \"Scratch that\", \"never mind\", \"forget that\" or \"cancel that\" with nothing after "
+        + "it cancels the sentence just before it. When it's unclear what a correction replaces, keep both."
 
     /// The installed cleanup model, unless Secure mode rules it out (maker outside the allied list).
     static func allowedDefaultModel() -> URL? {
@@ -81,6 +84,11 @@ final class LlamaCppCleanup: Cleanup {
             UsageCounters.shared.count(.llmRejectedGuard)
             return isEmail ? EmailFormatter.tidy(text) : text
         }
+        if Self.altersExactTokens(source: text, output: result) {
+            Log.warn("LLM cleanup changed a web address, email or file name — using deterministic text")
+            UsageCounters.shared.count(.llmRejectedGuard)
+            return isEmail ? EmailFormatter.tidy(text) : text
+        }
         // Same notation as the deterministic stage, then dictionary terms get the last word.
         result = SpokenNumbers.convert(result)
         result = Self.resnap(result, vocabulary: mode.vocabulary)
@@ -106,6 +114,11 @@ final class LlamaCppCleanup: Cleanup {
         guard let out, !out.isEmpty else { Self.countFallback(out); return nil }
         if Self.inventsNumbers(source: text, output: out) {
             Log.warn("flow cleanup changed or added a number/time — keeping deterministic text")
+            UsageCounters.shared.count(.llmRejectedGuard)
+            return nil
+        }
+        if Self.altersExactTokens(source: text, output: out) {
+            Log.warn("flow cleanup changed a web address, email or file name — keeping deterministic text")
             UsageCounters.shared.count(.llmRejectedGuard)
             return nil
         }
@@ -137,6 +150,11 @@ final class LlamaCppCleanup: Cleanup {
         guard let out, !out.isEmpty else { Self.countFallback(out); return nil }
         if Self.inventsNumbers(source: text, output: out) {
             Log.warn("style cleanup changed or added a number/time — keeping deterministic text")
+            UsageCounters.shared.count(.llmRejectedGuard)
+            return nil
+        }
+        if Self.altersExactTokens(source: text, output: out) || Self.addsContractions(source: text, output: out) {
+            Log.warn("style cleanup changed exact text or added contractions — keeping deterministic text")
             UsageCounters.shared.count(.llmRejectedGuard)
             return nil
         }
@@ -219,6 +237,42 @@ final class LlamaCppCleanup: Cleanup {
 
     /// True when the output drops most of the sentence breaks inside the source, turning several
     /// sentences into one run-on. A trailing period or question mark doesn't count.
+    private static let exactToken = try! NSRegularExpression(
+        pattern: #"(?:https?://|www\.)[^\s<>"]+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+|\b[\w-]+\.(?:"#
+            + CodeDictation.fileExtensions.joined(separator: "|")
+            + #"|com|org|net|io|dev|ai|app|co|edu|gov)\b(?:/[^\s<>"]*)?"#,
+        options: .caseInsensitive)
+
+    /// Web addresses, email addresses and file names in `text`, without trailing punctuation.
+    static func exactTokens(_ text: String) -> Set<String> {
+        Set(exactToken.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap {
+            Range($0.range, in: text).map { String(text[$0]).trimmingCharacters(in: CharacterSet(charactersIn: ".,;:!?)]}'\"")) }
+        })
+    }
+
+    /// True when the output has a web address, email or file name the source didn't: one the model
+    /// altered or made up. Dropping one is fine; a correction can remove it.
+    static func altersExactTokens(source: String, output: String) -> Bool {
+        let added = exactTokens(output).subtracting(exactTokens(source))
+        guard !added.isEmpty else { return false }
+        // Writing out what was spoken ("example dot com" → example.com) is fine.
+        let spokenSource = " " + source.lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ") + " "
+        return added.contains { token in
+            let spoken = token.lowercased()
+                .replacingOccurrences(of: "@", with: " at ").replacingOccurrences(of: ".", with: " dot ")
+                .split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            return !spokenSource.contains(" \(spoken) ")
+        }
+    }
+
+    private static let contraction = try! NSRegularExpression(pattern: #"\b\p{L}+['’](?:t|s|re|ve|ll|d|m)\b"#, options: .caseInsensitive)
+
+    /// True when the output uses more contractions than the source: a tone pass may not invent them.
+    static func addsContractions(source: String, output: String) -> Bool {
+        func n(_ t: String) -> Int { contraction.numberOfMatches(in: t, range: NSRange(t.startIndex..., in: t)) }
+        return n(output) > n(source)
+    }
+
     static func dropsSentenceBreaks(source: String, output: String) -> Bool {
         func inner(_ s: String) -> Int {
             let t = s.trimmingCharacters(in: .whitespacesAndNewlines) as NSString

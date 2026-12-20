@@ -4,7 +4,7 @@ import Foundation
 /// those dictations. Everything else stays on the instant deterministic path.
 enum SelfCorrection {
     private static let cue = try! NSRegularExpression(
-        pattern: #"\b(wait|actually|i mean|scratch that|strike that|make that|or rather|sorry|correction|let me rephrase)\b"#
+        pattern: #"\b(wait|actually|i mean|scratch that|strike that|never mind|forget that|cancel that|make that|or rather|sorry|correction|let me rephrase)\b"#
             + #"|(?:^|[,.;!?]\s*)no[,.;!]"#,
         options: .caseInsensitive)
 

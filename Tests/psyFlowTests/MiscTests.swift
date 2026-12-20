@@ -357,3 +357,66 @@ final class LLMSpeedTests: XCTestCase {
         XCTAssertTrue(DictationController.willUseLLM(mode: chat, level: .light))
     }
 }
+
+final class CodeDictationTests: XCTestCase {
+    func testSpokenFileNamesJoin() {
+        XCTAssertEqual(CodeDictation.joinFileNames("check index dot ts for errors"), "check index.ts for errors")
+        XCTAssertEqual(CodeDictation.joinFileNames("open package dot JSON"), "open package.json")
+        XCTAssertEqual(CodeDictation.joinFileNames("the dot product of two vectors"), "the dot product of two vectors")
+    }
+
+    func testTagMakesAnAtMention() {
+        XCTAssertEqual(CodeDictation.apply("fix the bug in tag index dot ts", identifiers: []), "fix the bug in @index.ts")
+        XCTAssertEqual(CodeDictation.apply("look at index.ts", identifiers: []), "look at index.ts", "plain 'at' stays prose")
+    }
+
+    func testSpokenWordsOfIdentifiers() {
+        XCTAssertEqual(CodeDictation.spokenWords("getUserByID"), ["get", "user", "by", "id"])
+        XCTAssertEqual(CodeDictation.spokenWords("fetch_invoices"), ["fetch", "invoices"])
+        XCTAssertEqual(CodeDictation.spokenWords("HTTPServer"), ["http", "server"])
+    }
+
+    func testIdentifiersOnScreenReplaceTheirSpokenForm() {
+        let screen = "func getUserById(_ id: String) {}\nlet retry_count = 3\nlet user = getUserById(\"a\")"
+        let ids = CodeDictation.identifiers(in: screen)
+        XCTAssertEqual(ids.first, "getUserById", "most frequent first")
+        XCTAssertTrue(ids.contains("retry_count"))
+        XCTAssertFalse(ids.contains("user"), "single words are left to the dictionary")
+        XCTAssertEqual(CodeDictation.applyIdentifiers("Call get user by ID and bump retry count", ids),
+                       "Call getUserById and bump retry_count")
+        XCTAssertEqual(CodeDictation.applyIdentifiers("the user said hi", ids), "the user said hi")
+    }
+}
+
+final class ExactTextGuardTests: XCTestCase {
+    func testAlteredOrInventedAddressesAreCaught() {
+        XCTAssertTrue(LlamaCppCleanup.altersExactTokens(source: "see example.com", output: "See example.org."))
+        XCTAssertTrue(LlamaCppCleanup.altersExactTokens(source: "mail jo@acme.io", output: "Mail jo@acme.com."))
+        XCTAssertTrue(LlamaCppCleanup.altersExactTokens(source: "open index.ts", output: "Open index.js."))
+    }
+
+    func testKeptOrDroppedAddressesPass() {
+        XCTAssertFalse(LlamaCppCleanup.altersExactTokens(source: "see example.com today", output: "See example.com today."))
+        XCTAssertFalse(LlamaCppCleanup.altersExactTokens(source: "go to a.com, no wait, b.com", output: "Go to b.com."),
+                       "a correction may drop one")
+    }
+
+    func testToneMayNotInventContractions() {
+        XCTAssertTrue(LlamaCppCleanup.addsContractions(source: "I do not know", output: "I don't know"))
+        XCTAssertFalse(LlamaCppCleanup.addsContractions(source: "I don't know", output: "i don't know"))
+    }
+
+    func testMoreBacktrackCues() {
+        XCTAssertTrue(SelfCorrection.hasCue("send it Friday, never mind, Monday"))
+        XCTAssertTrue(SelfCorrection.hasCue("book the room, forget that"))
+        XCTAssertTrue(SelfCorrection.hasCue("cancel that last part"))
+    }
+}
+
+final class SpokenAddressGuardTests: XCTestCase {
+    func testWritingOutSpokenAddressesIsAllowed() {
+        XCTAssertFalse(LlamaCppCleanup.altersExactTokens(source: "visit example dot com", output: "Visit example.com."))
+        XCTAssertFalse(LlamaCppCleanup.altersExactTokens(source: "email jo at acme dot io", output: "Email jo@acme.io."))
+        XCTAssertTrue(LlamaCppCleanup.altersExactTokens(source: "visit example dot com", output: "Visit example.org."))
+    }
+}

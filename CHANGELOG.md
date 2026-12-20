@@ -12,6 +12,13 @@ version into the GitHub release and the in-app update window, so write it for us
 - Faster on long or chatty dictations. The AI cleanup model starts loading as soon as you
   press the key, so it's ready when you let go, and each AI pass has a time budget: if it runs
   over, Psyflow types the instant text instead of making you wait.
+- Code mode knows your code: identifiers visible in the editor come out as written ("get user
+  by id" → getUserById), file names said aloud are joined ("index dot ts" → index.ts), and "tag"
+  makes an @-mention for AI chat panels ("tag index dot ts" → @index.ts). VS Code-based editors
+  share their text only with "Screen Reader Optimized" turned on. Nothing read is stored.
+- AI cleanup leaves web addresses, email addresses and file names exactly as you said them,
+  never adds contractions in the chat tone pass, and handles "never mind", "forget that" and
+  "cancel that". A word like "actually" on its own is no longer treated as a correction.
 - New switches under Stored on this Mac: keep dictation text in History, and use the clipboard
   when text can't be typed. Both stay on by default.
 
