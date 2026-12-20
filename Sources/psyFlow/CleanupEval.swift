@@ -33,7 +33,7 @@ enum CleanupEval {
             for c in cases {
                 let start = Date()
                 // The instant stage runs first in the app; spoken cancellations are handled there.
-                let input = SelfCorrection.applyCancellations(c.input)
+                let input = SelfCorrection.applyCancellations(BasicCleanup().removeDisfluencies(c.input))
                 let out: String?
                 switch c.pass {
                 case "tone": out = await llm.styleClean(input, examples: c.examples ?? [], vocabulary: c.vocabulary ?? [])
