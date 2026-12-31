@@ -9,6 +9,11 @@ enum StatsWindow {
         return calendar.date(byAdding: .day, value: -6, to: today) ?? today
     }
 
+    /// Midnight on January 1 of this year.
+    static func yearStart(now: Date = Date(), calendar: Calendar = .current) -> Date {
+        calendar.dateInterval(of: .year, for: now)?.start ?? calendar.startOfDay(for: now)
+    }
+
     static func snapshot(from s: StatsStore) -> StatsSnapshot {
         let df = DateFormatter()
         df.dateFormat = "MMM d, h:mm a"
@@ -22,6 +27,9 @@ enum StatsWindow {
         snap.wordsWeek = s.words(since: weekStart)
         snap.timeSavedTodayMin = s.timeSavedMinutesToday
         snap.timeSavedWeekMin = s.timeSavedMinutes(since: weekStart)
+        let yearStart = Self.yearStart()
+        snap.wordsYear = s.words(since: yearStart)
+        snap.timeSavedYearMin = s.timeSavedMinutes(since: yearStart)
         snap.wordsAll = s.totalWords
         snap.timeSavedMin = s.timeSavedMinutes
         snap.avgWPM = s.averageWPM

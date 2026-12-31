@@ -10,6 +10,7 @@ struct LeaderboardView: View {
     @State private var chipFilter: ChipFilter?
     @State private var showJoin = false
     @State private var showShared = false
+    @State private var showLinkCode = false
     @State private var confirmLeave = false
 
     /// Pass nil (the default) for the shared clients.
@@ -30,16 +31,21 @@ struct LeaderboardView: View {
         .navigationTitle("Leaderboard")
         .task { await platform.load() }
         .sheet(isPresented: $showJoin) { LeaderboardJoinSheet(client: client) }
+        .sheet(isPresented: $showLinkCode) { LinkCodeSheet(client: client) }
         .sheet(isPresented: $showShared) {
             SharedJSONSheet(title: "What the leaderboard gets",
                             detail: "Sent a couple of minutes after you dictate, only when something changed.",
                             json: client.previewJSON())
         }
-        .alert("Leave the leaderboard?", isPresented: $confirmLeave) {
-            Button("Leave", role: .destructive) { Task { await client.leave() } }
+        .alert(client.macs > 1 ? "Remove this Mac from your entry?" : "Leave the leaderboard?", isPresented: $confirmLeave) {
+            Button(client.macs > 1 ? "Remove" : "Leave", role: .destructive) { Task { await client.leave() } }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Your name, word counts, speed and streak are deleted from the board. Your history on this Mac stays.")
+            if client.macs > 1 {
+                Text("This Mac's word counts are taken off the board. Your other Macs stay on it as \(client.displayName ?? "your entry"). Your history on this Mac stays.")
+            } else {
+                Text("Your name, word counts, speed and streak are deleted from the board. Your history on this Mac stays.")
+            }
         }
     }
 
@@ -168,8 +174,10 @@ struct LeaderboardView: View {
                 Toggle("Show my chip", isOn: Binding(get: { client.showChip },
                                                      set: { on in Task { await client.setShowChip(on) } }))
                 Button("See what's shared…") { showShared = true }
+                Button("Add Another Mac…") { showLinkCode = true }
+                    .disabled(client.macs >= LeaderboardClient.maxMacs)
                 Divider()
-                Button("Leave leaderboard…", role: .destructive) { confirmLeave = true }
+                Button(client.macs > 1 ? "Remove This Mac…" : "Leave leaderboard…", role: .destructive) { confirmLeave = true }
             } label: {
                 Image(systemName: "ellipsis.circle")
             }
@@ -280,10 +288,11 @@ struct LeaderboardView: View {
                     }
                     if let me = client.me, let rank = me.rank {
                         Text("#\(StatFormat.count(rank)) of \(StatFormat.count(me.total)) · \(range.label)"
-                             + (chipFilter.map { " · \($0.tier == nil ? $0.family : ChipInfo(family: $0.family, tier: $0.tier ?? "").label)" } ?? ""))
+                             + (chipFilter.map { " · \($0.tier == nil ? $0.family : ChipInfo(family: $0.family, tier: $0.tier ?? "").label)" } ?? "")
+                             + macsNote)
                             .foregroundStyle(.secondary).monospacedDigit()
                     } else {
-                        Text("Not ranked \(range == .today ? "today" : range.label.lowercased()) yet")
+                        Text("Not ranked \(range == .today ? "today" : range.label.lowercased()) yet" + macsNote)
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -298,6 +307,9 @@ struct LeaderboardView: View {
             }
         }
     }
+
+    /// " · 2 Macs" when the entry counts more than this Mac.
+    private var macsNote: String { client.macs > 1 ? " · \(client.macs) Macs" : "" }
 
     private func row(_ e: LeaderboardEntry, isMe: Bool) -> some View {
         HStack(spacing: 12) {
@@ -391,7 +403,7 @@ struct SortSegments: NSViewRepresentable {
         for (i, sort) in LeaderboardSort.allCases.enumerated() {
             let on = enabled.contains(sort)
             c.setEnabled(on, forSegment: i)
-            c.setToolTip(on ? sort.label : "\(sort.shortLabel) is ranked by month and all time.", forSegment: i)
+            c.setToolTip(on ? sort.label : "\(sort.shortLabel) is ranked over 30 days, year to date and all time.", forSegment: i)
         }
         c.selectedSegment = LeaderboardSort.allCases.firstIndex(of: selection) ?? 0
     }
@@ -501,6 +513,7 @@ struct LeaderboardJoinForm: View {
     @State private var checking = false
     @State private var joinError: String?
     @State private var showJSON = false
+    @State private var linking = false
 
     /// Pass nil (the default) for the shared client.
     @MainActor init(client: LeaderboardClient? = nil, onJoined: @escaping (String) -> Void,
@@ -527,6 +540,14 @@ struct LeaderboardJoinForm: View {
     }
 
     var body: some View {
+        if linking {
+            LinkThisMacForm(client: client, onLinked: onJoined, onBack: { linking = false })
+        } else {
+            joinForm
+        }
+    }
+
+    private var joinForm: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Join the leaderboard").font(.title2.bold())
             Text(LeaderboardClient.summary)
@@ -573,6 +594,9 @@ struct LeaderboardJoinForm: View {
             }
 
             HStack {
+                Button("On the leaderboard on another Mac?") { linking = true }
+                    .buttonStyle(.link)
+                    .help("Add this Mac to your entry with a code from your other Mac")
                 Spacer()
                 if let onSkip {
                     Button(skipTitle, action: onSkip)
@@ -644,6 +668,141 @@ struct LeaderboardJoinForm: View {
             case .invalid(let m), .failed(let m): joinError = m
             }
         }
+    }
+}
+
+/// Adding this Mac to an entry another Mac is on, with the code that Mac shows.
+struct LinkThisMacForm: View {
+    @ObservedObject var client: LeaderboardClient
+    var onLinked: (String) -> Void
+    var onBack: () -> Void
+
+    @State private var code = ""
+    @State private var error: String?
+
+    private var valid: Bool { LeaderboardClient.normalizedCode(code) != nil }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Add this Mac to your entry").font(.title2.bold())
+            Text("On the Mac that's already on the leaderboard, open Leaderboard, click \u{22EF} and choose Add Another Mac. Type the code it shows here.")
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            VStack(alignment: .leading, spacing: 6) {
+                TextField("Code, like K7P2-XQ9M", text: $code)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.system(.title3, design: .monospaced))
+                    .onSubmit(link)
+                if let error {
+                    Text(error).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Text("Works once, for 10 minutes.").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+
+            Text("Your entry keeps its name and shows both Macs added together. This Mac sends the same daily counts as joining does, never what you say.")
+                .font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if client.showsJoinWindowNotice {
+                Label("Unless your entry has your full history, only this Mac's last 30 days are added. Anything before that won't count.",
+                      systemImage: "calendar.badge.clock")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Color.primary.opacity(0.05)))
+            }
+
+            HStack {
+                Button("Back", action: onBack)
+                Spacer()
+                Button("Add This Mac", action: link)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(!valid || client.busy)
+            }
+        }
+        .onChange(of: code) { _, _ in error = nil }
+    }
+
+    private func link() {
+        guard valid else { return }
+        let c = code
+        Task {
+            switch await client.link(code: c) {
+            case .joined: onLinked(client.displayName ?? "")
+            case .invalid(let m), .failed(let m): error = m
+            case .taken: error = "That code didn't work."
+            }
+        }
+    }
+}
+
+/// Shows a one-time code for adding another Mac to this entry, and how long it lasts.
+struct LinkCodeSheet: View {
+    @ObservedObject var client: LeaderboardClient
+    @Environment(\.dismiss) private var dismiss
+    @State private var result: LinkCodeResult?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Add another Mac").font(.title2.bold())
+            Text("On your other Mac, open Psyflow \u{203A} Leaderboard, click Join, then \u{201C}On the leaderboard on another Mac?\u{201D} and type this code.")
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Group {
+                switch result {
+                case .code(let code, let expires):
+                    TimelineView(.periodic(from: .now, by: 1)) { context in
+                        let left = max(0, Int(expires.timeIntervalSince(context.date)))
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(code)
+                                .font(.system(size: 34, weight: .semibold, design: .monospaced))
+                                .textSelection(.enabled)
+                                .foregroundStyle(left > 0 ? .primary : .tertiary)
+                            if left > 0 {
+                                Text("Works once. Expires in \(left / 60):\(String(format: "%02d", left % 60)).")
+                                    .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                            } else {
+                                HStack(spacing: 8) {
+                                    Text("This code expired.").font(.caption).foregroundStyle(.secondary)
+                                    Button("New Code") { Task { await load() } }.buttonStyle(.link).font(.caption)
+                                }
+                            }
+                        }
+                    }
+                case .failed(let message):
+                    Text(message).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+                case nil:
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small)
+                        Text("Making a code…").foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .frame(minHeight: 64, alignment: .leading)
+
+            Text("Both Macs then count as one entry: words and time saved add up day by day, and your streak counts a day you dictated on either. Up to \(LeaderboardClient.maxMacs) Macs.")
+                .font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            HStack {
+                Spacer()
+                Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(24)
+        .frame(minWidth: 440, idealWidth: 480)
+        .task { await load() }
+    }
+
+    private func load() async {
+        result = nil
+        result = await client.makeLinkCode()
     }
 }
 

@@ -48,7 +48,8 @@ struct ChipFilter: Equatable, Hashable {
 /// `chip` is left out entirely when the person hides it.
 struct LeaderboardReport: Codable, Equatable {
     var installId: String
-    var displayName: String
+    /// Left out on a Mac added to someone's entry: the entry already has the name.
+    var displayName: String?
     var appVersion: String
     var days: [DayWords]
     var wpm: Int
@@ -90,13 +91,14 @@ enum LeaderboardSort: String, CaseIterable, Identifiable, Codable {
 }
 
 enum LeaderboardRange: String, CaseIterable, Identifiable, Codable {
-    case today, week, month, all
+    case today, week, month, year, all
     var id: String { rawValue }
     var label: String {
         switch self {
         case .today: return "Today"
         case .week: return "Last 7 days"
         case .month: return "Last 30 days"
+        case .year: return "Year to date"
         case .all: return "All time"
         }
     }
@@ -105,6 +107,7 @@ enum LeaderboardRange: String, CaseIterable, Identifiable, Codable {
         case .today: return "Today"
         case .week: return "7 days"
         case .month: return "30 days"
+        case .year: return "YTD"
         case .all: return "All time"
         }
     }
@@ -112,7 +115,7 @@ enum LeaderboardRange: String, CaseIterable, Identifiable, Codable {
     var sorts: [LeaderboardSort] {
         switch self {
         case .today, .week: return [.words, .time]
-        case .month, .all: return LeaderboardSort.allCases
+        case .month, .year, .all: return LeaderboardSort.allCases
         }
     }
 }
@@ -155,6 +158,33 @@ struct LeaderboardMe: Codable, Equatable {
     var wpm: Int
     var streak: Int
     var wpmTopPercent: Int?
+    /// This Mac was added to someone else's entry.
+    var linked: Bool?
+    /// Macs on the entry, this one included.
+    var macs: Int?
+}
+
+/// Words and time saved for one range, every Mac on the entry together.
+struct RangeTotals: Codable, Equatable {
+    var words: Int
+    var minutesSaved: Double
+}
+
+/// The entry's figures for the Activity page's "All my Macs" view, as the leaderboard counts them.
+struct LeaderboardTotals: Codable, Equatable {
+    var macs: Int
+    var wpm: Int
+    var streak: Int
+    var today: RangeTotals
+    var week: RangeTotals
+    var month: RangeTotals
+    var year: RangeTotals
+    var all: RangeTotals
+}
+
+enum LinkCodeResult: Equatable {
+    case code(String, expires: Date)
+    case failed(String)
 }
 
 enum NameAvailability: Equatable {
@@ -215,6 +245,10 @@ final class LeaderboardClient: ObservableObject {
         static let backfillCursor = "leaderboard.backfillCursor"
         /// The server asked to wait until then (429).
         static let retryAt = "leaderboard.retryAt"
+        /// This Mac was added to another Mac's entry with a code.
+        static let linked = "leaderboard.linked"
+        /// Macs on the entry, as the server last said.
+        static let macs = "leaderboard.macs"
     }
 
     @Published private(set) var displayName: String?
@@ -232,6 +266,10 @@ final class LeaderboardClient: ObservableObject {
     @Published private(set) var badge: String?
     /// Chips seen on any board loaded so far, for the filter menu.
     @Published private(set) var knownChips: [ChipFamily] = []
+    /// This Mac joined another Mac's entry with a code, so it reports without a name.
+    @Published private(set) var linked: Bool
+    /// Macs on the entry, this one included.
+    @Published private(set) var macs: Int
 
     /// This Mac's chip, whether or not it's shown.
     let chip: ChipInfo
@@ -269,11 +307,17 @@ final class LeaderboardClient: ObservableObject {
         self.removed = defaults.bool(forKey: Keys.removed)
         self.showChip = defaults.object(forKey: Keys.showChip) as? Bool ?? true
         self.badge = defaults.string(forKey: Keys.badge)
+        self.linked = defaults.bool(forKey: Keys.linked)
+        self.macs = max(1, defaults.integer(forKey: Keys.macs))
     }
 
     private func remember(_ me: LeaderboardMe) {
         defaults.set(me.badge, forKey: Keys.badge)
         badge = me.badge
+        if let n = me.macs { defaults.set(n, forKey: Keys.macs); macs = max(1, n) }
+        if let l = me.linked { defaults.set(l, forKey: Keys.linked); linked = l }
+        // The entry's name, seen from any of its Macs (it moves if the named Mac leaves).
+        if let name = me.name, name != displayName { defaults.set(name, forKey: Keys.displayName); displayName = name }
         // The owner allowed the whole history: send it again, once.
         if me.historyImport == true, me.historyComplete == false, defaults.bool(forKey: Keys.backfillDone) {
             defaults.set(false, forKey: Keys.backfillDone)
@@ -404,6 +448,103 @@ final class LeaderboardClient: ObservableObject {
         }
     }
 
+    /// Joins the entry another Mac is on, with the code it shows under Add Another Mac. This Mac's
+    /// days are added to that entry; a name it had on its own is given up.
+    func link(code rawCode: String) async -> JoinResult {
+        guard isAvailable else { return .failed("The leaderboard isn't open yet.") }
+        guard !SecureMode.isOn(in: defaults) else { return .failed("Secure mode is on, so Psyflow doesn't contact the leaderboard.") }
+        guard let code = Self.normalizedCode(rawCode) else {
+            return .invalid("Codes are 8 letters and digits, like K7P2-XQ9M.")
+        }
+        let id = installId ?? UUID().uuidString.lowercased()
+        busy = true
+        defer { busy = false }
+        do {
+            let body = try JSONEncoder().encode(["installId": id, "code": code])
+            let (status, data) = try await transport.send(method: "POST", url: SharingServer.url(baseURL, "/v1/link"), body: body)
+            let reply = try? JSONDecoder().decode(LinkReply.self, from: data)
+            switch status {
+            case 200..<300:
+                let wasJoined = isJoined
+                defaults.set(id, forKey: Keys.installId)
+                defaults.set(reply?.displayName, forKey: Keys.displayName)
+                displayName = reply?.displayName
+                defaults.set(true, forKey: Keys.linked)
+                linked = true
+                defaults.set(reply?.macs ?? 2, forKey: Keys.macs)
+                macs = max(1, reply?.macs ?? 2)
+                if !wasJoined { defaults.set(showChip, forKey: Keys.showChip) }
+                rankCache = nil
+                lastError = nil
+                busy = false   // send this Mac's history now
+                await reportIfDue()
+                return .joined
+            case 404:
+                return .invalid("That code didn't work. Codes work once, for 10 minutes. Make a new one on your other Mac.")
+            case 409 where reply?.code == "full":
+                return .failed("That entry already has \(Self.maxMacs) Macs.")
+            case 409 where reply?.code == "has_macs":
+                return .failed("Other Macs are on this Mac's entry. Remove them from it first.")
+            case 403:
+                return .failed("This Mac can't join the leaderboard.")
+            default:
+                return .failed("Couldn't add this Mac right now (\(status)). Try again later.")
+            }
+        } catch {
+            return .failed("Couldn't reach the server. Try again later.")
+        }
+    }
+
+    /// Most Macs on one entry; the server enforces it.
+    nonisolated static let maxMacs = 5
+
+    /// "k7p2 xq9m" -> "K7P2XQ9M", or nil when it can't be a code.
+    nonisolated static func normalizedCode(_ raw: String) -> String? {
+        let c = raw.uppercased().filter { !$0.isWhitespace && $0 != "-" }
+        let allowed = Set("23456789ABCDEFGHJKMNPQRSTUVWXYZ")
+        return c.count == 8 && c.allSatisfy(allowed.contains) ? c : nil
+    }
+
+    /// A one-time code another Mac can use to join this entry, for 10 minutes.
+    func makeLinkCode() async -> LinkCodeResult {
+        guard isAvailable, isJoined, let id = installId else { return .failed("Join the leaderboard first.") }
+        do {
+            let body = try JSONEncoder().encode(["installId": id])
+            let (status, data) = try await transport.send(method: "POST", url: SharingServer.url(baseURL, "/v1/link/code"), body: body)
+            let reply = try? JSONDecoder().decode(LinkCodeReply.self, from: data)
+            switch status {
+            case 200..<300:
+                guard let code = reply?.code else { return .failed("The server sent no code. Try again.") }
+                return .code(code, expires: now().addingTimeInterval(reply?.expiresIn ?? 600))
+            case 409:
+                return .failed("Your entry already has \(Self.maxMacs) Macs. Remove one first.")
+            case 429:
+                return .failed("That's a lot of codes for one hour. Try again later.")
+            default:
+                return .failed("Couldn't make a code right now (\(status)). Try again later.")
+            }
+        } catch {
+            return .failed("Couldn't reach the server. Try again later.")
+        }
+    }
+
+    /// Every Mac on the entry together, for the Activity page. Nil unless joined with more than
+    /// one Mac, or offline.
+    func totals() async -> LeaderboardTotals? {
+        guard isAvailable, isJoined, !removed, !SecureMode.isOn(in: defaults), let id = installId else { return nil }
+        do {
+            let url = try SharingServer.url(baseURL, "/v1/me/totals?installId=\(id)")
+            let (status, data) = try await transport.send(method: "GET", url: url, body: nil)
+            guard (200..<300).contains(status) else { return nil }
+            let t = try JSONDecoder().decode(LeaderboardTotals.self, from: data)
+            defaults.set(t.macs, forKey: Keys.macs)
+            macs = max(1, t.macs)
+            return t.macs > 1 ? t : nil
+        } catch {
+            return nil
+        }
+    }
+
     /// Deletes everything the leaderboard holds for this Mac. Local state is cleared only once
     /// the server confirms, so a failed attempt can be retried.
     @discardableResult
@@ -428,10 +569,12 @@ final class LeaderboardClient: ObservableObject {
 
     private func clearLocal() {
         for k in [Keys.installId, Keys.displayName, Keys.lastReportDay, Keys.lastSentPayload, Keys.lastSentAt, Keys.removed,
-                  Keys.showChip, Keys.badge, Keys.backfillDone, Keys.backfillCursor, Keys.retryAt] {
+                  Keys.showChip, Keys.badge, Keys.backfillDone, Keys.backfillCursor, Keys.retryAt, Keys.linked, Keys.macs] {
             defaults.removeObject(forKey: k)
         }
         displayName = nil
+        linked = false
+        macs = 1
         me = nil
         badge = nil
         rankCache = nil
@@ -526,7 +669,7 @@ final class LeaderboardClient: ObservableObject {
                             backfill: Bool = false, complete: Bool = false) -> LeaderboardReport {
         let recs = records()
         return LeaderboardReport(
-            installId: installId, displayName: name, appVersion: appVersion, days: days,
+            installId: installId, displayName: linked ? nil : name, appVersion: appVersion, days: days,
             wpm: Self.wpm(records: recs),
             streak: Self.streak(records: recs, now: now(), calendar: calendar),
             chip: withChip ? chip : nil,
@@ -601,6 +744,9 @@ final class LeaderboardClient: ObservableObject {
             case 403:
                 defaults.set(true, forKey: Keys.removed)
                 removed = true
+            case 404 where linked:
+                // This Mac was taken off the entry (from here or by the entry going away).
+                clearLocal()
             default:
                 let reply = try? JSONDecoder().decode(NameReply.self, from: data)
                 lastError = reply?.code == "taken"
@@ -691,6 +837,17 @@ private struct NameReply: Decodable {
     var displayName: String?
     var code: String?
     var suggestion: String?
+}
+
+private struct LinkReply: Decodable {
+    var displayName: String?
+    var macs: Int?
+    var code: String?
+}
+
+private struct LinkCodeReply: Decodable {
+    var code: String?
+    var expiresIn: Double?
 }
 
 private struct NameCheckReply: Decodable {

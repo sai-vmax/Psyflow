@@ -448,10 +448,101 @@ final class LeaderboardClientTests: XCTestCase {
         XCTAssertNotNil(c.installId)
     }
 
+    // MARK: Several Macs on one entry
+
+    private let linkedReply = Data(#"{"ok":true,"displayName":"Psy","macs":2}"#.utf8)
+
+    func testLinkJoinsTheEntryAndReportsWithoutAName() async throws {
+        let c = client(records: { [self.rec(0, words: 10), self.rec(3, words: 20)] })
+        transport.replies["/v1/link"] = (200, linkedReply)
+        let r = await c.link(code: " k7p2-xq9m ")
+        XCTAssertEqual(r, .joined)
+        let sent = try XCTUnwrap(transport.bodies(to: "/v1/link").first)
+        let obj = try XCTUnwrap(JSONSerialization.jsonObject(with: sent) as? [String: String])
+        XCTAssertEqual(obj["code"], "K7P2XQ9M")
+        XCTAssertEqual(obj["installId"], c.installId)
+        XCTAssertEqual([c.displayName, c.isJoined ? "joined" : nil], ["Psy", "joined"])
+        XCTAssertTrue(c.linked)
+        XCTAssertEqual(c.macs, 2)
+
+        // This Mac's history goes out right away, without a name: the entry has it.
+        let report = try XCTUnwrap(transport.bodies(to: "/v1/report").first)
+        XCTAssertEqual(SharingFixtures.keys(report), ["installId", "appVersion", "days", "wpm", "streak", "chip",
+                                                      "backfill", "backfillComplete"])
+        XCTAssertFalse(c.previewJSON().contains("displayName"))
+    }
+
+    func testBadCodesAreRefused() async {
+        let c = client()
+        for bad in ["", "K7P2", "K7P2-XQ9MM", "O7P2-XQ9M", "I1L0-0000"] {
+            guard case .invalid = await c.link(code: bad) else { return XCTFail(bad) }
+        }
+        XCTAssertTrue(transport.sent.isEmpty, "checked before anything is sent")
+        transport.replies["/v1/link"] = (404, Data(#"{"code":"bad_code"}"#.utf8))
+        guard case .invalid(let m) = await c.link(code: "K7P2-XQ9M") else { return XCTFail("expected invalid") }
+        XCTAssertTrue(m.contains("10 minutes"))
+        XCTAssertFalse(c.isJoined)
+        XCTAssertNil(c.installId, "no ID kept for a failed link")
+    }
+
+    func testALinkedMacTakenOffItsEntryStops() async {
+        let c = client(records: { [self.rec(0, words: 10)] })
+        transport.replies["/v1/link"] = (200, linkedReply)
+        _ = await c.link(code: "K7P2XQ9M")
+        clock = clock.addingTimeInterval(600)
+        transport.queued["/v1/report"] = [(404, Data(#"{"code":"not_joined"}"#.utf8))]
+        defaults.set(false, forKey: LeaderboardClient.Keys.backfillDone)
+        await c.reportIfDue()
+        XCTAssertFalse(c.isJoined)
+        XCTAssertFalse(c.linked)
+        XCTAssertEqual(c.macs, 1)
+    }
+
+    func testMakingACodeForAnotherMac() async {
+        let c = await joined()
+        transport.replies["/v1/link/code"] = (200, Data(#"{"code":"K7P2-XQ9M","expiresIn":600}"#.utf8))
+        let r = await c.makeLinkCode()
+        XCTAssertEqual(r, .code("K7P2-XQ9M", expires: clock.addingTimeInterval(600)))
+        transport.replies["/v1/link/code"] = (409, Data(#"{"code":"full"}"#.utf8))
+        guard case .failed(let m) = await c.makeLinkCode() else { return XCTFail("expected failure") }
+        XCTAssertTrue(m.contains("5 Macs"))
+        let notJoined = client()
+        guard case .failed = await notJoined.makeLinkCode() else { return XCTFail("not joined") }
+    }
+
+    func testAllMyMacsTotalsOnlyWithSeveralMacs() async throws {
+        let c = await joined()
+        let r = #"{"words":2050,"minutesSaved":41}"#
+        let body = { (macs: Int) in
+            Data(#"{"macs":\#(macs),"wpm":134,"streak":3,"today":{"words":1000,"minutesSaved":20},"week":\#(r),"month":\#(r),"year":\#(r),"all":\#(r)}"#.utf8)
+        }
+        transport.replies["/v1/me/totals"] = (200, body(2))
+        let loaded = await c.totals()
+        let t = try XCTUnwrap(loaded)
+        XCTAssertEqual([t.macs, t.today.words, t.year.words, t.wpm], [2, 1000, 2050, 134])
+        XCTAssertEqual(c.macs, 2)
+        transport.replies["/v1/me/totals"] = (200, body(1))
+        let single = await c.totals()
+        XCTAssertNil(single)
+        XCTAssertEqual(c.macs, 1)
+    }
+
+    func testTheEntrysNameFollowsTheServer() async {
+        let c = await joined()
+        transport.replies["/v1/me"] = (200, Data(#"{"name":"Psy","rank":1,"total":3,"words":10,"wpm":0,"streak":1,"linked":true,"macs":3}"#.utf8))
+        await c.load(range: .year, sort: .words)
+        XCTAssertEqual(c.displayName, "Psy")
+        XCTAssertTrue(c.linked)
+        XCTAssertEqual(c.macs, 3)
+        XCTAssertTrue(transport.sent.contains { $0.url.query?.hasPrefix("range=year&sort=words") == true })
+    }
+
     // MARK: Ranges, badges, rank summary
 
     func testRangeSortRules() {
-        XCTAssertEqual(LeaderboardRange.allCases, [.today, .week, .month, .all])
+        XCTAssertEqual(LeaderboardRange.allCases, [.today, .week, .month, .year, .all])
+        XCTAssertEqual(LeaderboardRange.year.label, "Year to date")
+        XCTAssertEqual(LeaderboardRange.year.sorts, [.words, .wpm, .streak, .time])
         XCTAssertEqual(LeaderboardSort.allCases.map(\.shortLabel), ["Words", "Speed", "Streak", "Time saved"])
         XCTAssertEqual(LeaderboardRange.today.sorts, [.words, .time])
         XCTAssertEqual(LeaderboardRange.week.sorts, [.words, .time])

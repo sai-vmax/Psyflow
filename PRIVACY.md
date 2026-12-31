@@ -53,6 +53,12 @@ chip family (for example "M3 Pro"), shown as a badge next to your name; you can
 hide it later from the Leaderboard page's menu. Leaving the leaderboard deletes
 your entry.
 
+To put another Mac on the same entry, the Mac that's on the board shows a one-time code
+(Leaderboard › ⋯ › Add Another Mac) that you type on the other one. That Mac then sends the
+same daily counts, under the entry's name, and the board adds your Macs together. The server
+keeps only a SHA-256 of each code and deletes it within an hour. Removing a Mac deletes its
+counts; your other Macs stay on the board.
+
 ## Downloads and updates
 
 Psyflow downloads its models from Hugging Face (the speech model from

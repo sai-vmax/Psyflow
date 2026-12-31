@@ -50,6 +50,7 @@ struct MainView: View {
     @State private var editing: Mode?
     @State private var showingImport = false
     @State private var rank: (value: String, label: String)?
+    @State private var allMacs: LeaderboardTotals?
     @State private var newHeard = ""
     @State private var newWritten = ""
     @State private var newTerm: String = ""
@@ -72,11 +73,12 @@ struct MainView: View {
                 case .home:       HomePane(model: model)
                 case .activity:
                     DashboardView(snapshot: model.stats, leaderboardRank: rank,
-                                  onOpenLeaderboard: { model.pane = .leaderboard })
+                                  onOpenLeaderboard: { model.pane = .leaderboard }, allMacs: allMacs)
                         .navigationTitle("Activity")
                         .task {
                             await LeaderboardClient.shared.refreshBeforeViewing()
                             rank = await LeaderboardClient.shared.myRankSummary()
+                            allMacs = await LeaderboardClient.shared.totals()
                         }
                 case .leaderboard: LeaderboardView()
                 case .modes:      modesPane

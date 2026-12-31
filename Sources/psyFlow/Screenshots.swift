@@ -5,7 +5,7 @@ import SwiftUI
 /// PNGs for the README. Nothing is read from the real support folder, no window appears on screen,
 /// and no hotkey, microphone, model or server is touched.
 enum Screenshots {
-    static func runAndExit(outDir: String) -> Never {
+    @MainActor static func runAndExit(outDir: String) -> Never {
         _ = NSApplication.shared
         NSApp.setActivationPolicy(.regular)
         NSApp.appearance = NSAppearance(named: .darkAqua)
@@ -26,7 +26,22 @@ enum Screenshots {
         model.pane = .settings
         render(MainView(model: model), size: NSSize(width: 980, height: 1300),
                to: out.appendingPathComponent("settings-privacy.png"), scrolledToBottom: true)
-        print("wrote \(shots.count + 1) screenshots to \(out.path)")
+
+        // Leaderboard screens, against a stand-in server: nothing is sent anywhere.
+        let board = demoLeaderboard()
+        let platform = PlatformStatsClient(baseURL: "https://demo.invalid", transport: DemoServer())
+        render(LeaderboardView(client: board, platform: platform), size: NSSize(width: 980, height: 640),
+               to: out.appendingPathComponent("leaderboard.png"))
+        render(LinkCodeSheet(client: board), size: NSSize(width: 480, height: 330),
+               to: out.appendingPathComponent("leaderboard-add-mac.png"))
+        render(LinkThisMacForm(client: demoLeaderboard(joined: false), onLinked: { _ in }, onBack: {}).padding(24)
+                .frame(width: 480), size: NSSize(width: 480, height: 330),
+               to: out.appendingPathComponent("leaderboard-link-mac.png"))
+        render(DashboardView(snapshot: model.stats, leaderboardRank: ("#3", "Last 7 days · Top 10% speed"),
+                             allMacs: DemoServer.totals, initialScope: .allMacs)
+                .frame(width: 790), size: NSSize(width: 790, height: 760),
+               to: out.appendingPathComponent("activity-all-macs.png"))
+        print("wrote \(shots.count + 5) screenshots to \(out.path)")
         exit(0)
     }
 
@@ -75,6 +90,58 @@ enum Screenshots {
     }
 
     // MARK: Demo data
+
+    /// A leaderboard client on throwaway settings, talking to `DemoServer`.
+    @MainActor private static func demoLeaderboard(joined: Bool = true) -> LeaderboardClient {
+        let defaults = UserDefaults(suiteName: "psyflow-screenshots-\(UUID().uuidString)") ?? .standard
+        if joined {
+            defaults.set("aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", forKey: LeaderboardClient.Keys.installId)
+            defaults.set("Alex", forKey: LeaderboardClient.Keys.displayName)
+            defaults.set(true, forKey: LeaderboardClient.Keys.backfillDone)
+            defaults.set(2, forKey: LeaderboardClient.Keys.macs)
+        }
+        return LeaderboardClient(baseURL: "https://demo.invalid", defaults: defaults, transport: DemoServer(),
+                                 chip: ChipInfo(family: "M4", tier: "Max"))
+    }
+
+    /// Canned replies in the server's formats.
+    struct DemoServer: SharingTransport {
+        static let totals = LeaderboardTotals(
+            macs: 2, wpm: 152, streak: 41,
+            today: RangeTotals(words: 2_480, minutesSaved: 46), week: RangeTotals(words: 16_920, minutesSaved: 318),
+            month: RangeTotals(words: 61_300, minutesSaved: 1_150), year: RangeTotals(words: 402_150, minutesSaved: 7_540),
+            all: RangeTotals(words: 402_150, minutesSaved: 7_540))
+
+        func send(method: String, url: URL, body: Data?) async throws -> (status: Int, data: Data) {
+            let range = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "range" }?.value ?? "week"
+            switch url.path {
+            case "/v1/leaderboard":
+                let people: [(String, Int, String?, String?)] = [
+                    ("night-owl", 24_310, "M3", "Pro"), ("dana-k", 19_870, "M4", ""), ("Alex", 16_920, "M4", "Max"),
+                    ("quietkeys", 15_040, nil, nil), ("mfb", 12_660, "M2", "Max"), ("ops-sam", 9_980, "M1", ""),
+                    ("lin", 8_415, "M4", "Pro"), ("writer-j", 6_002, "M3", "")]
+                let entries = people.enumerated().map { i, p -> [String: Any] in
+                    var e: [String: Any] = ["rank": i + 1, "name": p.0, "words": p.1, "minutesSaved": Double(p.1) / 54,
+                                            "wpm": 150 - i * 6, "streak": 30 - i * 3]
+                    if let f = p.2 { e["chip"] = ["family": f, "tier": p.3 ?? ""] }
+                    return e
+                }
+                return (200, try JSONSerialization.data(withJSONObject: [
+                    "range": range, "sort": "words", "total": 214, "entries": entries,
+                    "chips": [["family": "M3", "tiers": ["", "Pro"]], ["family": "M4", "tiers": ["", "Pro", "Max"]]]]))
+            case "/v1/me":
+                return (200, Data(#"{"name":"Alex","rank":3,"total":214,"words":16920,"minutesSaved":318,"wpm":152,"streak":41,"wpmTopPercent":8,"linked":false,"macs":2}"#.utf8))
+            case "/v1/me/totals":
+                return (200, try JSONEncoder().encode(Self.totals))
+            case "/v1/link/code":
+                return (200, Data(#"{"code":"K7P2-XQ9M","expiresIn":600}"#.utf8))
+            case "/v1/platform":
+                return (200, Data(#"{"ready":false}"#.utf8))
+            default:
+                return (200, Data("{}".utf8))
+            }
+        }
+    }
 
     private static func demoModel() -> SettingsModel {
         let historyURL = FileManager.default.temporaryDirectory

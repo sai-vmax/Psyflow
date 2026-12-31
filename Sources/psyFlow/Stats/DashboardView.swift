@@ -6,10 +6,12 @@ import AVFoundation
 struct StatsSnapshot {
     var wordsToday = 0
     var wordsWeek = 0
+    var wordsYear = 0
     var wordsAll = 0
     var timeSavedMin = 0.0
     var timeSavedTodayMin = 0.0
     var timeSavedWeekMin = 0.0
+    var timeSavedYearMin = 0.0
     var avgWPM = 0.0
     var streak = 0
     var localTokens = 0
@@ -47,8 +49,41 @@ struct DashboardView: View {
     /// Shown only when the person is on the leaderboard, e.g. ("#12", "Last 7 days · Top 10% speed").
     var leaderboardRank: (value: String, label: String)? = nil
     var onOpenLeaderboard: (() -> Void)? = nil
+    /// Every Mac on the person's leaderboard entry together; nil unless there's more than one.
+    var allMacs: LeaderboardTotals? = nil
+    @State private var scope: Scope
+
+    init(snapshot: StatsSnapshot, leaderboardRank: (value: String, label: String)? = nil,
+         onOpenLeaderboard: (() -> Void)? = nil, allMacs: LeaderboardTotals? = nil, initialScope: Scope = .thisMac) {
+        self.snapshot = snapshot
+        self.leaderboardRank = leaderboardRank
+        self.onOpenLeaderboard = onOpenLeaderboard
+        self.allMacs = allMacs
+        _scope = State(initialValue: initialScope)
+    }
 
     enum Tab: String, CaseIterable { case stats = "Stats", history = "History" }
+    enum Scope: String, CaseIterable { case thisMac = "This Mac", allMacs = "All my Macs" }
+
+    /// The figures the top cards show: this Mac's history, or the entry's from the server.
+    private struct Figures {
+        var words: (today: Int, week: Int, year: Int, all: Int)
+        var minutes: (today: Double, week: Double, year: Double, all: Double)
+        var streak: Int
+        var wpm: Double
+    }
+
+    private var figures: Figures {
+        if scope == .allMacs, let t = allMacs {
+            return Figures(words: (t.today.words, t.week.words, t.year.words, t.all.words),
+                           minutes: (t.today.minutesSaved, t.week.minutesSaved, t.year.minutesSaved, t.all.minutesSaved),
+                           streak: t.streak, wpm: Double(t.wpm))
+        }
+        let s = snapshot
+        return Figures(words: (s.wordsToday, s.wordsWeek, s.wordsYear, s.wordsAll),
+                       minutes: (s.timeSavedTodayMin, s.timeSavedWeekMin, s.timeSavedYearMin, s.timeSavedMin),
+                       streak: s.streak, wpm: s.avgWPM)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -73,20 +108,41 @@ struct DashboardView: View {
     private var statsTab: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
-                    StatCard(value: StatFormat.count(snapshot.wordsToday), label: "Words today", icon: "text.word.spacing")
-                    StatCard(value: StatFormat.count(snapshot.wordsWeek), label: "Words, last 7 days", icon: "calendar")
-                    StatCard(value: StatFormat.count(snapshot.wordsAll), label: "Words all time", icon: "sum")
+                if let all = allMacs {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Picker("Show", selection: $scope) {
+                            ForEach(Scope.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        .fixedSize()
+                        if scope == .allMacs {
+                            Text("Words, time saved, streak and speed from your \(all.macs) Macs, as the leaderboard counts them. "
+                                 + "Costs and top apps are this Mac's.")
+                                .font(.caption).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+                let f = figures
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 4), spacing: 12) {
+                    StatCard(value: StatFormat.count(f.words.today), label: "Words today", icon: "text.word.spacing")
+                    StatCard(value: StatFormat.count(f.words.week), label: "Words, last 7 days", icon: "calendar")
+                    StatCard(value: StatFormat.count(f.words.year), label: "Words, year to date", icon: "calendar.badge.clock")
+                    StatCard(value: StatFormat.count(f.words.all), label: "Words all time", icon: "sum")
 
-                    StatCard(value: StatFormat.duration(minutes: snapshot.timeSavedTodayMin), label: "Time saved today", icon: "clock")
-                    StatCard(value: StatFormat.duration(minutes: snapshot.timeSavedWeekMin), label: "Time saved, last 7 days",
+                    StatCard(value: StatFormat.duration(minutes: f.minutes.today), label: "Time saved today", icon: "clock")
+                    StatCard(value: StatFormat.duration(minutes: f.minutes.week), label: "Time saved, last 7 days",
                              icon: "clock.badge.checkmark")
-                    StatCard(value: StatFormat.duration(minutes: snapshot.timeSavedMin), label: "Time saved all time",
+                    StatCard(value: StatFormat.duration(minutes: f.minutes.year), label: "Time saved, year to date",
+                             icon: "clock.arrow.circlepath")
+                    StatCard(value: StatFormat.duration(minutes: f.minutes.all), label: "Time saved all time",
                              icon: "hourglass")
-
-                    StatCard(value: StatFormat.count(snapshot.streak), label: "Day streak",
+                }
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
+                    StatCard(value: StatFormat.count(f.streak), label: "Day streak",
                              icon: "flame")
-                    StatCard(value: StatFormat.wpm(snapshot.avgWPM), label: "Words per minute", icon: "speedometer")
+                    StatCard(value: StatFormat.wpm(f.wpm), label: "Words per minute", icon: "speedometer")
                     Button(action: { onOpenLeaderboard?() }) {
                         if let rank = leaderboardRank {
                             StatCard(value: rank.value, label: rank.label, icon: "trophy")

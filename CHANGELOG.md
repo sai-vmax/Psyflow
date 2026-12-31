@@ -3,6 +3,19 @@
 Each release has a `## [X.Y.Z]` section. The release workflow copies the section for the tagged
 version into the GitHub release and the in-app update window, so write it for users.
 
+## [1.0.9]
+
+- Year to date on the Activity page and the leaderboard: words and time saved since
+  January 1, next to today, the last 7 days and all time.
+
+- Use Psyflow on more than one Mac and count as one person on the leaderboard. On the Mac
+  that's on the board, choose ⋯ › Add Another Mac to get a one-time code, then type it on the
+  other Mac under Leaderboard › Join › "On the leaderboard on another Mac?". Your words and
+  time saved add up day by day, your streak counts a day you dictated on either Mac, and the
+  Activity page can show This Mac or All my Macs. Up to 5 Macs; the daily limits apply to the
+  total, so more Macs never count for more than one person could dictate. Removing a Mac
+  takes its counts off and leaves the others on the board.
+
 ## [1.0.8]
 
 - Activity shows the last 7 days instead of the calendar week, which on a Sunday held only

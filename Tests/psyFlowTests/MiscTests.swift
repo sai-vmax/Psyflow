@@ -431,6 +431,17 @@ final class ActivityWindowTests: XCTestCase {
         XCTAssertEqual(start, cal.date(from: DateComponents(year: 2026, month: 12, day: 14)),
                        "Sunday the 20th counts back to Monday the 14th, not just today")
     }
+
+    func testYearToDateStartsOnJanuaryFirstLocally() {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "America/New_York")!
+        // 02:00 UTC on Jan 1 is still Dec 31 in New York.
+        let newYearsEve = Date(timeIntervalSince1970: 1_798_768_800) // 2027-01-01 02:00 UTC
+        XCTAssertEqual(StatsWindow.yearStart(now: newYearsEve, calendar: cal),
+                       cal.date(from: DateComponents(year: 2026, month: 1, day: 1)))
+        let midYear = cal.date(from: DateComponents(year: 2026, month: 7, day: 4, hour: 12))!
+        XCTAssertEqual(StatsWindow.yearStart(now: midYear, calendar: cal), cal.date(from: DateComponents(year: 2026, month: 1, day: 1)))
+    }
 }
 
 final class CleanupFixTests: XCTestCase {

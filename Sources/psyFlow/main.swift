@@ -30,7 +30,7 @@ if let i = CommandLine.arguments.firstIndex(of: "--sttprobe") {
 if let i = CommandLine.arguments.firstIndex(of: "--screenshots") {
     let args = CommandLine.arguments
     guard args.count > i + 1 else { print("usage: psyFlow --screenshots <dir>"); exit(2) }
-    Screenshots.runAndExit(outDir: args[i + 1])
+    MainActor.assumeIsolated { Screenshots.runAndExit(outDir: args[i + 1]) }
 }
 
 // `psyFlow --cleanup-eval <model.gguf> <cases.jsonl> <out.jsonl>`: compare cleanup models on fixed cases.

@@ -394,7 +394,8 @@ Don't change anything else on this Mac.
 - **Import:** bring your dictionary and snippets over from Superwhisper, Wispr
   Flow, VoiceInk or Handy, during setup or from the Dictionary page.
 - **Leaderboard:** optional. Pick a display name and see how your words, time
-  saved, speed and streak rank, today, over the last 7 or 30 days, or all time.
+  saved, speed and streak rank, today, over the last 7 or 30 days, year to date or all
+  time. Use it on several Macs and they count as one entry.
 - **Activity:** words dictated, time saved, your streak, and a searchable history
   with the original audio.
 
@@ -502,7 +503,9 @@ dictionary, corrections and snippets from Superwhisper, Wispr Flow, VoiceInk and
 Handy.
 
 **What's on the leaderboard?**
-Joining adds your last 30 days of activity; anything older doesn't count. Display names, words dictated, time saved,
+Joining adds your last 30 days of activity; anything older doesn't count. A second Mac
+joins your entry with a one-time code and adds its own last 30 days, and the board adds your
+Macs together, day by day, never past one person's daily limit. Display names, words dictated, time saved,
 speed and day streak from people who chose to join, plus their Mac's chip if they leave that on. It's for fun: the numbers are
 self-reported by each Mac.
 
