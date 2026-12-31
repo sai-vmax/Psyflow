@@ -123,20 +123,33 @@ All bodies are JSON. POST and DELETE need `Content-Type: application/json`.
 | `POST /v1/name` `{installId, displayName}` | Join. 422 `length`/`chars`/`dashes`/`letter`/`blocked`; 409 `taken` with a free `suggestion`, or `already_set`; 403 `banned`. |
 | `GET /v1/name/check?name=` | `{available}` or `{available: false, code, suggestion?}`. |
 | `POST /v1/report` | Leaderboard report above. 429 within a minute of the last one, with `retryAfter` in seconds (backfill batches: 30 an hour); 403 if banned. Reply says how many days were kept and dropped. |
-| `GET /v1/leaderboard?range=&sort=&chip=&tier=` | Public, cached 5 min. `range` today, week, month or all; `sort` words, wpm, streak or time (wpm and streak only for month and all, 400 otherwise; time for every range). Entries include `minutesSaved` for the range. Optional `chip=M3` and `tier=base\|Pro\|Max\|Ultra`; ranks are within the filter. Top 100, `total` ranked, each entry's `chip` (or null) and `badge` (only when set), and `chips` (families and tiers on the board, for the filter). |
-| `GET /v1/me?installId=&range=&sort=&chip=&tier=` | Your rank and `total` for that board, `minutesSaved`, your `chip`, `badge` when set, `wpmTopPercent` among everyone ranked by speed, and `historyImport` / `historyComplete` (the app re-sends its history once when import is granted and not complete). Not cached. |
-| `DELETE /v1/me` `{installId}` | Leave: deletes the leaderboard rows. |
+| `GET /v1/leaderboard?range=&sort=&chip=&tier=` | Public, cached 5 min. `range` today, week, month, year or all; `sort` words, wpm, streak or time (wpm and streak only for month, year and all, 400 otherwise; time for every range). Entries include `minutesSaved` for the range. Optional `chip=M3` and `tier=base\|Pro\|Max\|Ultra`; ranks are within the filter. Top 100, `total` ranked, each entry's `chip` (or null) and `badge` (only when set), and `chips` (families and tiers on the board, for the filter). |
+| `GET /v1/me?installId=&range=&sort=&chip=&tier=` | Your entry's rank and `total` for that board, `minutesSaved`, its `chip`, `badge` when set, `wpmTopPercent` among everyone ranked by speed, `historyImport` / `historyComplete` (the app re-sends its history once when import is granted and not complete), `linked` (this Mac was added to the entry with a code) and `macs`. Works from any Mac on the entry. Not cached. |
+| `GET /v1/me/totals?installId=` | The entry's words and `minutesSaved` for today, week, month, year and all, plus `macs`, `wpm` and `streak`, every Mac together. For the app's Activity page. Not cached. |
+| `POST /v1/link/code` `{installId}` | A one-time code (`ABCD-EFGH`, 8 characters without 0/O/1/I/L) for adding another Mac to this entry, with `expiresIn` (600 s). Any Mac on the entry can ask. 409 `full` at 5 Macs; 429 after 5 codes in an hour. Only a SHA-256 of the code is stored. |
+| `POST /v1/link` `{installId, code}` | Adds this Mac to the code's entry. The code works once. 404 `bad_code` (wrong, used or expired); 409 `full` or `has_macs` (other Macs are on this Mac's own entry); 403 if banned. A Mac that had its own name gives it up and its days move to the entry. Reply: `{displayName, macs}`. |
+| `DELETE /v1/me` `{installId}` | Takes this Mac off the board and deletes its rows. If other Macs share its entry they keep it; when the named Mac leaves, the next one takes over the name, badge and history grant. |
 | `POST /v1/usage` | Usage report above. 429 within an hour. |
 | `DELETE /v1/usage` `{usageId}` | Deletes everything for that ID and takes its days back out of the platform totals. |
 | `GET /v1/platform` | Public, cached 5 min: words and minutes saved today / this week / all time, average wpm, tokens, cloud cost and subscription cost avoided, people active in 30 days. `{ready: false}` until at least 10 IDs share usage stats, so one person's numbers are never shown alone. |
 | `GET /v1/admin/usage` | Owner only, see below. |
 | `POST /v1/admin/moderate` | Owner only: remove-name, ban, unban, badge or history (see below). |
 
-Leaderboard ranges: Today is each person's own local today (the latest day their app
+Several Macs: an entry is one named install plus up to four Macs added to it with a code.
+Each Mac keeps its own random ID and reports only its own days, so neither overwrites the
+other. The board ranks entries: `entry_daily` holds each entry's days with its Macs added
+together, capped at the per-day limits (50,000 words, 960 minutes), so more Macs never count
+for more than one person could dictate. Speed is each Mac's, weighted by how much was
+dictated on it. The streak of a one-Mac entry is the one its app reports; with several Macs,
+a day counts if any of them dictated. A Mac added to an entry gets the 30-day join window
+from the day it was added, unless the entry has the owner's history grant, which covers
+every Mac on it.
+
+Leaderboard ranges: Today is each entry's own local today (the latest day any of its Macs
 reported, if no older than yesterday UTC). Week and month are the last 7 and 30 days of
-each person's own calendar, ending on that same local date (or the UTC date if it's stale). All
-time is a running total per install of words and of minutes saved, always equal to the sum
-of its daily rows. Leaderboard daily rows are kept for good: they're the ledger that makes a
+each entry's own calendar, ending on that same local date (or the UTC date if it's stale), and
+year is January 1 of that date's year through it. All time is the sum of the entry's
+combined days. Leaderboard daily rows are kept for good: they're the ledger that makes a
 re-sent day replace rather than add. A streak counts only if reported today or yesterday.
 Ties share a rank.
 
@@ -211,9 +224,12 @@ No filter is complete. The owner can also remove names by hand (below).
   off, and errors are swallowed, not logged.
 - The app uses a separate ephemeral session for each feature (no cookies, no cache) and a
   plain `Psyflow` user agent.
-- Leaderboard rows: install ID, display name, chip if shown, per-day words for the last 40
-  days, the all-time word total, latest speed and streak, the app's last local date, the
-  time of the last report (for the one-a-minute limit) and the day the row was created.
+- Leaderboard rows: install ID, display name, chip if shown, per-day words and minutes saved,
+  the all-time totals, latest speed and streak, the app's last local date, the time of the
+  last report (for the one-a-minute limit), the day the row was created, and for a Mac added
+  to someone's entry, that entry's install ID. Per entry: the same per-day figures with its
+  Macs added together. Link codes: a SHA-256 of each code, its entry and times, deleted an
+  hour after it was made.
 - Usage rows: the validated tree per usage ID per day, kept 400 days. Kept for good: per-ID
   running totals (words, dictations, minutes saved, tokens, cloud cost, latest wpm, first
   and last day), per-day platform totals, and earned subscription months.

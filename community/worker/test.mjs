@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path';
 import {
   LIMITS, validateReport, validateBoardQuery, validateName, checkNameFormat, nameKey,
   isUUID, parseDay, dayString, topPercent, withRanks, nameCandidates, paidMonths, weekStart,
-  scorecardBadge,
+  scorecardBadge, rangeStart, streakFromDays, normalizeLinkCode, formatLinkCode,
 } from './src/lib.mjs';
 import { validateUsage } from './src/usage-schema.mjs';
 import { summarize } from './src/admin-summary.mjs';
@@ -210,7 +210,8 @@ await test('range and sort rules', () => {
   for (const r of ['month', 'all']) for (const s of ['wpm', 'streak']) assert.ok(validateBoardQuery(r, s).ok, `${r}/${s}`);
   for (const r of ['today', 'week', 'month', 'all']) assert.ok(validateBoardQuery(r, 'time').ok, `${r}/time`);
   for (const r of ['today', 'week']) for (const s of ['wpm', 'streak']) assert.ok(!validateBoardQuery(r, s).ok, `${r}/${s}`);
-  assert.ok(!validateBoardQuery('year', 'words').ok);
+  for (const s of ['words', 'time', 'wpm', 'streak']) assert.ok(validateBoardQuery('year', s).ok, `year/${s}`);
+  assert.ok(!validateBoardQuery('decade', 'words').ok);
   assert.ok(!validateBoardQuery('all', 'speed').ok);
   assert.deepEqual(validateBoardQuery(null, null), { ok: true, range: 'week', sort: 'words', chip: null, tier: null });
   assert.deepEqual(validateBoardQuery('all', 'wpm', 'M3', 'Pro'), { ok: true, range: 'all', sort: 'wpm', chip: 'M3', tier: 'Pro' });
@@ -219,6 +220,20 @@ await test('range and sort rules', () => {
   assert.ok(!validateBoardQuery('all', 'words', 'Intel').ok);
   assert.ok(!validateBoardQuery('all', 'words', null, 'Pro').ok, 'tier needs a chip');
   assert.ok(!validateBoardQuery('all', 'words', 'M3', 'Turbo').ok);
+});
+
+await test('range starts, multi-Mac streaks and link code format', () => {
+  assert.deepEqual(['today', 'week', 'month', 'year', 'all'].map((r) => rangeStart(r, '2026-03-05')),
+    ['2026-03-05', '2026-02-27', '2026-02-04', '2026-01-01', null]);
+  const n = parseDay('2026-12-28');
+  assert.equal(streakFromDays(new Set([n, n - 1, n - 2, n - 4]), n), 3);
+  assert.equal(streakFromDays(new Set([n - 1, n - 2]), n), 2, 'today not dictated yet');
+  assert.equal(streakFromDays(new Set([n - 2]), n), 0);
+  assert.equal(normalizeLinkCode(' k7p2-xq9m '), 'K7P2XQ9M');
+  for (const bad of ['K7P2-XQ9', 'K7P2-XQ9M1', 'O7P2-XQ9M', 'I7P2-XQ9M', 'L7P2-XQ9M', '07P2-XQ9M', 17, null]) {
+    assert.equal(normalizeLinkCode(bad), null, String(bad));
+  }
+  assert.equal(formatLinkCode('K7P2XQ9M'), 'K7P2-XQ9M');
 });
 
 await test('competition ranks and top percent', () => {
@@ -826,6 +841,215 @@ if (sqlite) {
       `https://example.test/v1/me?installId=${id}&range=week&sort=words`), env, {})).json()).words;
     assert.equal(week, 100, 'Dec 20..26 only');
     clock = saved;
+  });
+
+  // Several Macs on one entry
+
+  const linkAuth = async (id) => (await call('POST', '/v1/link/code', { installId: id })).json();
+  const uncachedWorker = async () => (await import(`./src/worker.mjs?e=${Math.random()}`)).default;
+  const getJson = async (path) => {
+    const w = await uncachedWorker();
+    const res = await w.fetch(new Request(`https://example.test${path}`), env, {});
+    return { status: res.status, body: await res.json() };
+  };
+
+  await test('a second Mac joins an entry with a one-time code; the board shows one combined row', async () => {
+    clock = Date.UTC(2026, 11, 28, 15, 0, 0);
+    const studio = 'bbbb0000-bbbb-4ccc-8ddd-000000000001';
+    const air = 'bbbb0000-bbbb-4ccc-8ddd-000000000002';
+    assert.equal((await call('POST', '/v1/name', { installId: studio, displayName: 'Two-Macs' })).status, 200);
+    assert.equal((await call('POST', '/v1/report', report({ installId: studio, displayName: 'Two-Macs',
+      days: [{ day: '2026-12-27', words: 1000, minutesSaved: 20 }, { day: '2026-12-28', words: 400, minutesSaved: 8 }], wpm: 150, streak: 2 }))).status, 200);
+
+    const issued = await linkAuth(studio);
+    assert.match(issued.code, /^[23456789A-HJKMNP-Z]{4}-[23456789A-HJKMNP-Z]{4}$/);
+    assert.equal(issued.expiresIn, LIMITS.linkCodeTTLSec);
+    assert.equal(q('SELECT COUNT(*) AS n FROM link_codes WHERE code_hash = ?', issued.code).n, 0, 'only a hash is stored');
+
+    const res = await call('POST', '/v1/link', { installId: air, code: issued.code.toLowerCase().replace('-', ' ') });
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), { ok: true, displayName: 'Two-Macs', macs: 2 });
+    assert.equal((await call('POST', '/v1/link', { installId: 'bbbb0000-bbbb-4ccc-8ddd-000000000003', code: issued.code })).status, 404,
+      'a code works once');
+
+    // The Air reports without a name; days add up per day.
+    clock += 2 * 60 * 1000;
+    assert.equal((await call('POST', '/v1/report', report({ installId: air, displayName: undefined,
+      days: [{ day: '2026-12-26', words: 50, minutesSaved: 1 }, { day: '2026-12-28', words: 600, minutesSaved: 12 }], wpm: 100, streak: 1 }))).status, 200);
+    const e = q('SELECT e_words, e_minutes, e_wpm, e_streak, e_today FROM installs WHERE install_id = ?', studio);
+    assert.deepEqual([e.e_words, e.e_minutes, e.e_today], [2050, 41, '2026-12-28']);
+    assert.equal(e.e_wpm, Math.round((150 * 1400 + 100 * 650) / 2050), 'speed weighted by words');
+    assert.equal(e.e_streak, 3, 'Dec 26 (Air), 27 (Studio), 28 (both)');
+
+    const board = (await getJson('/v1/leaderboard?range=today&sort=words')).body;
+    const rows = board.entries.filter((r) => r.name === 'Two-Macs');
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].words, 1000);
+    for (const from of [studio, air]) {
+      const me = (await getJson(`/v1/me?installId=${from}&range=all&sort=words`)).body;
+      assert.deepEqual([me.name, me.words, me.macs, me.linked], ['Two-Macs', 2050, 2, from === air]);
+    }
+    const t = (await getJson(`/v1/me/totals?installId=${air}`)).body;
+    assert.deepEqual([t.macs, t.today.words, t.week.words, t.year.words, t.all.words, t.all.minutesSaved], [2, 1000, 2050, 2050, 2050, 41]);
+  });
+
+  await test('the per-day caps apply to the combined total', async () => {
+    const studio = 'bbbb0000-bbbb-4ccc-8ddd-000000000001';
+    const air = 'bbbb0000-bbbb-4ccc-8ddd-000000000002';
+    clock += 2 * 60 * 1000;
+    await call('POST', '/v1/report', report({ installId: studio, displayName: 'Two-Macs',
+      days: [{ day: '2026-12-28', words: 40000, minutesSaved: 900 }], wpm: 150, streak: 2 }));
+    await call('POST', '/v1/report', report({ installId: air, displayName: undefined,
+      days: [{ day: '2026-12-28', words: 40000, minutesSaved: 900 }], wpm: 100, streak: 1 }));
+    const d = q("SELECT words, minutes_saved FROM entry_daily WHERE entry_id = ? AND day = '2026-12-28'", studio);
+    assert.deepEqual([d.words, d.minutes_saved], [LIMITS.maxWordsPerDay, LIMITS.maxMinutesPerDay]);
+    assert.equal(q('SELECT total_words FROM installs WHERE install_id = ?', air).total_words, 40050, 'each Mac keeps its own figures');
+  });
+
+  await test('a linked Mac gets the join window from the day it was added, or everything with the entry\'s grant', async () => {
+    const auth = { authorization: `Bearer ${TOKEN}` };
+    const owner = 'bbbb0000-bbbb-4ccc-8ddd-000000000011';
+    const second = 'bbbb0000-bbbb-4ccc-8ddd-000000000012';
+    const third = 'bbbb0000-bbbb-4ccc-8ddd-000000000013';
+    assert.equal((await call('POST', '/v1/name', { installId: owner, displayName: 'Window-Link' })).status, 200);
+    await call('POST', '/v1/report', report({ installId: owner, displayName: 'Window-Link', days: [{ day: '2026-12-28', words: 10 }] }));
+    const old = twoYears('2026-01-01', '2026-12-28', 100, 1);
+    assert.equal((await call('POST', '/v1/link', { installId: second, code: (await linkAuth(owner)).code })).status, 200);
+    await backfill(second, undefined, old);
+    const kept = env.DB.raw.prepare('SELECT MIN(day) AS first FROM daily WHERE install_id = ?').get(second).first;
+    assert.equal(kept, dayString(parseDay('2026-12-28') - LIMITS.joinWindowDays));
+
+    assert.equal((await call('POST', '/v1/admin/moderate', { action: 'history', name: 'Window-Link', allow: true }, auth)).status, 200);
+    assert.equal(q('SELECT history_complete FROM installs WHERE install_id = ?', second).history_complete, 0, 'asked to re-send');
+    assert.equal((await call('POST', '/v1/link', { installId: third, code: (await linkAuth(second)).code })).status, 200, 'any Mac on the entry makes codes');
+    await backfill(third, undefined, old);
+    assert.equal(env.DB.raw.prepare('SELECT MIN(day) AS first FROM daily WHERE install_id = ?').get(third).first, '2026-01-01');
+    assert.equal(q('SELECT history_complete FROM installs WHERE install_id = ?', third).history_complete, 1);
+    const me = (await getJson(`/v1/me?installId=${third}&range=year&sort=words`)).body;
+    assert.deepEqual([me.historyImport, me.macs], [true, 3]);
+  });
+
+  await test('codes: five Macs at most, five codes an hour, wrong and expired codes refused', async () => {
+    const owner = 'bbbb0000-bbbb-4ccc-8ddd-000000000021';
+    assert.equal((await call('POST', '/v1/name', { installId: owner, displayName: 'Code-Limits' })).status, 200);
+    assert.equal((await call('POST', '/v1/link', { installId: owner, code: 'ABCD-EFGH' })).status, 404);
+    assert.equal((await call('POST', '/v1/link', { installId: owner, code: 'nope' })).status, 404);
+    const expired = (await linkAuth(owner)).code;
+    clock += (LIMITS.linkCodeTTLSec + 1) * 1000;
+    assert.equal((await call('POST', '/v1/link', { installId: 'bbbb0000-bbbb-4ccc-8ddd-000000000022', code: expired })).status, 404);
+    for (let k = 2; k <= LIMITS.maxMacsPerEntry; k++) {
+      const code = (await linkAuth(owner)).code;
+      assert.equal((await call('POST', '/v1/link', { installId: `bbbb0000-bbbb-4ccc-8ddd-0000000000${20 + k}`, code })).status, 200, `Mac ${k}`);
+    }
+    const full = await call('POST', '/v1/link/code', { installId: owner });
+    assert.equal(full.status, 409);
+    assert.equal((await full.json()).code, 'full');
+
+    const busy = 'bbbb0000-bbbb-4ccc-8ddd-000000000031';
+    assert.equal((await call('POST', '/v1/name', { installId: busy, displayName: 'Busy-Codes' })).status, 200);
+    for (let k = 0; k < LIMITS.linkCodesPerHour; k++) assert.equal((await call('POST', '/v1/link/code', { installId: busy })).status, 200);
+    const limited = await call('POST', '/v1/link/code', { installId: busy });
+    assert.equal(limited.status, 429);
+    assert.ok((await limited.json()).retryAfter > 0);
+    assert.equal((await call('POST', '/v1/link/code', { installId: 'bbbb0000-bbbb-4ccc-8ddd-000000000099' })).status, 404, 'not joined');
+  });
+
+  await test('a Mac with its own name gives it up when it joins another entry; linked Macs can\'t take a name', async () => {
+    const a = 'bbbb0000-bbbb-4ccc-8ddd-000000000041';
+    const b = 'bbbb0000-bbbb-4ccc-8ddd-000000000042';
+    assert.equal((await call('POST', '/v1/name', { installId: a, displayName: 'Main-Entry' })).status, 200);
+    assert.equal((await call('POST', '/v1/name', { installId: b, displayName: 'Old-Name' })).status, 200);
+    clock += hour;
+    await call('POST', '/v1/report', report({ installId: b, displayName: 'Old-Name', days: [{ day: '2026-12-28', words: 70 }] }));
+    assert.equal((await call('POST', '/v1/link', { installId: b, code: (await linkAuth(a)).code })).status, 200);
+    assert.equal(q('SELECT name FROM installs WHERE install_id = ?', b).name, null);
+    assert.equal(q('SELECT e_words FROM installs WHERE install_id = ?', a).e_words, 70, 'its days come along');
+    assert.equal((await (await call('GET', '/v1/name/check?name=Old-Name')).json()).available, true, 'old name freed');
+    const again = await call('POST', '/v1/name', { installId: b, displayName: 'Sneaky' });
+    assert.deepEqual([again.status, (await again.json()).code], [409, 'linked']);
+
+    // A Mac that others joined can't move onto another entry.
+    const c = 'bbbb0000-bbbb-4ccc-8ddd-000000000043';
+    assert.equal((await call('POST', '/v1/name', { installId: c, displayName: 'Third-Entry' })).status, 200);
+    const moved = await call('POST', '/v1/link', { installId: a, code: (await linkAuth(c)).code });
+    assert.deepEqual([moved.status, (await moved.json()).code], [409, 'has_macs']);
+  });
+
+  await test('removing a Mac: its days leave the entry; the last named Mac hands the name on', async () => {
+    const a = 'bbbb0000-bbbb-4ccc-8ddd-000000000041';
+    const b = 'bbbb0000-bbbb-4ccc-8ddd-000000000042';
+    clock += hour;
+    await call('POST', '/v1/report', report({ installId: a, displayName: 'Main-Entry', days: [{ day: '2026-12-28', words: 30 }], streak: 1 }));
+    assert.equal(q('SELECT e_words FROM installs WHERE install_id = ?', a).e_words, 100);
+    // The named Mac leaves: the other one takes over the name.
+    assert.equal((await call('DELETE', '/v1/me', { installId: a })).status, 200);
+    const heir = q('SELECT name, owner_id, e_words FROM installs WHERE install_id = ?', b);
+    assert.deepEqual([heir.name, heir.owner_id, heir.e_words], ['Main-Entry', null, 70]);
+    assert.equal(q('SELECT COUNT(*) AS n FROM installs WHERE install_id = ?', a).n, 0);
+    assert.equal(q('SELECT COUNT(*) AS n FROM entry_daily WHERE entry_id = ?', a).n, 0);
+    // A plain Mac on the entry leaves: only its days go.
+    const c = 'bbbb0000-bbbb-4ccc-8ddd-000000000044';
+    assert.equal((await call('POST', '/v1/link', { installId: c, code: (await linkAuth(b)).code })).status, 200);
+    await call('POST', '/v1/report', report({ installId: c, displayName: undefined, days: [{ day: '2026-12-28', words: 5 }] }));
+    assert.equal(q('SELECT e_words FROM installs WHERE install_id = ?', b).e_words, 75);
+    assert.equal((await call('DELETE', '/v1/me', { installId: c })).status, 200);
+    assert.equal(q('SELECT e_words FROM installs WHERE install_id = ?', b).e_words, 70);
+    // A Mac whose entry is gone is told so and stops.
+    assert.equal((await call('POST', '/v1/report', report({ installId: c, displayName: undefined, days: [{ day: '2026-12-28', words: 5 }] }))).status, 404);
+  });
+
+  await test('a ban on the entry stops every Mac on it', async () => {
+    const auth = { authorization: `Bearer ${TOKEN}` };
+    const a = 'bbbb0000-bbbb-4ccc-8ddd-000000000051';
+    const b = 'bbbb0000-bbbb-4ccc-8ddd-000000000052';
+    assert.equal((await call('POST', '/v1/name', { installId: a, displayName: 'Ban-Entry' })).status, 200);
+    assert.equal((await call('POST', '/v1/link', { installId: b, code: (await linkAuth(a)).code })).status, 200);
+    assert.equal((await call('POST', '/v1/admin/moderate', { action: 'ban', name: 'Ban-Entry' }, auth)).status, 200);
+    clock += hour;
+    assert.equal((await call('POST', '/v1/report', report({ installId: b, displayName: undefined, days: [{ day: '2026-12-28', words: 5 }] }))).status, 403);
+    assert.equal((await getJson(`/v1/me?installId=${b}&range=all&sort=words`)).status, 403);
+  });
+
+  await test('year to date: January 1 of each entry\'s own year, ranked like the other ranges', async () => {
+    const id = 'bbbb0000-bbbb-4ccc-8ddd-000000000061';
+    clock = Date.UTC(2027, 0, 1, 3, 0, 0); // still Dec 31 in New York
+    assert.equal((await call('POST', '/v1/name', { installId: id, displayName: 'New-Year' })).status, 200);
+    const auth = { authorization: `Bearer ${TOKEN}` };
+    assert.equal((await call('POST', '/v1/admin/moderate', { action: 'history', name: 'New-Year', allow: true }, auth)).status, 200);
+    await call('POST', '/v1/report', report({ installId: id, displayName: 'New-Year',
+      days: [{ day: '2025-12-31', words: 7 }, { day: '2026-01-01', words: 11 }, { day: '2026-12-31', words: 13 }] }));
+    const ytd = async () => (await getJson(`/v1/me?installId=${id}&range=year&sort=words`)).body;
+    assert.equal((await ytd()).words, 24, '2026 locally, though it is 2027 in UTC');
+    assert.ok((await ytd()).rank >= 1);
+    assert.equal((await getJson(`/v1/me?installId=${id}&range=year&sort=wpm`)).status, 200, 'speed is ranked for the year');
+    const board = (await getJson('/v1/leaderboard?range=year&sort=words')).body;
+    assert.equal(board.range, 'year');
+    clock = Date.UTC(2027, 0, 1, 15, 0, 0);
+    await call('POST', '/v1/report', report({ installId: id, displayName: 'New-Year', days: [{ day: '2027-01-01', words: 3 }] }));
+    assert.equal((await ytd()).words, 3, 'a new year starts from zero');
+    assert.equal((await getJson(`/v1/me/totals?installId=${id}`)).body.year.words, 3);
+  });
+
+  await test('migration 0006 brings an older database up to schema.sql and fills the combined figures', () => {
+    const older = readFileSync(join(here, 'schema.sql'), 'utf8')
+      .replace(/^\s*created_day    TEXT NOT NULL,$/m, '  created_day    TEXT NOT NULL')
+      .replace(/^\s*(owner_id|e_words|e_minutes|e_wpm|e_streak|e_today) .*$/gm, '')
+      .replace(/^\s*--.*(Another Mac|rows have no name|combined figures).*$/gm, '')
+      .replace(/CREATE TABLE IF NOT EXISTS (entry_daily|link_codes) \([\s\S]*?\);/g, '')
+      .replace(/^CREATE INDEX IF NOT EXISTS (installs_owner|installs_e_words|entry_daily_day|link_codes_entry) .*$/gm, '');
+    const db = new sqlite.DatabaseSync(':memory:');
+    db.exec(older);
+    const cols = (d, t) => d.prepare(`PRAGMA table_info(${t})`).all().map((c) => c.name);
+    assert.equal(cols(db, 'installs').includes('owner_id'), false);
+    db.exec(`INSERT INTO installs (install_id, name, name_key, total_words, total_minutes, wpm, streak, local_today, created_day)
+             VALUES ('x', 'Old', 'old', 60000, 5, 120, 4, '2026-12-20', '2026-12-01')`);
+    db.exec(`INSERT INTO daily VALUES ('x', '2026-12-19', 60000, 1000), ('x', '2026-12-20', 10, 5)`);
+    db.exec(readFileSync(join(here, 'migrations', '0006_entries.sql'), 'utf8'));
+    const fresh = new sqlite.DatabaseSync(':memory:');
+    fresh.exec(readFileSync(join(here, 'schema.sql'), 'utf8'));
+    for (const t of ['installs', 'daily', 'entry_daily', 'link_codes']) assert.deepEqual(new Set(cols(db, t)), new Set(cols(fresh, t)), t);
+    const r = db.prepare("SELECT e_words, e_minutes, e_wpm, e_streak, e_today FROM installs WHERE install_id = 'x'").get();
+    assert.deepEqual([r.e_words, r.e_minutes, r.e_wpm, r.e_streak, r.e_today], [50010, 965, 120, 4, '2026-12-20']);
   });
 
   Date.now = realNow;

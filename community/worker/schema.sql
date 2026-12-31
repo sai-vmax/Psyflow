@@ -25,11 +25,22 @@ CREATE TABLE IF NOT EXISTS installs (
   backfill_n     INTEGER NOT NULL DEFAULT 0,  -- backfill batches in that hour
   history_import INTEGER NOT NULL DEFAULT 0,  -- 1 = keep days before the join window (owner-granted)
   history_complete INTEGER NOT NULL DEFAULT 0, -- 1 = full history received since the grant
-  created_day    TEXT NOT NULL
+  created_day    TEXT NOT NULL,
+  -- Another Mac on someone's entry (migrations/0006_entries.sql): the entry's install_id. Such
+  -- rows have no name; the entry's row holds the name, badge and history grant.
+  owner_id       TEXT,
+  -- The entry's combined figures, on the entry's row: all of its Macs together.
+  e_words        INTEGER NOT NULL DEFAULT 0,
+  e_minutes      REAL    NOT NULL DEFAULT 0,
+  e_wpm          INTEGER NOT NULL DEFAULT 0,
+  e_streak       INTEGER NOT NULL DEFAULT 0,
+  e_today        TEXT
 );
 
 CREATE INDEX IF NOT EXISTS installs_total_words ON installs (total_words DESC) WHERE name IS NOT NULL;
 CREATE INDEX IF NOT EXISTS installs_wpm ON installs (wpm DESC) WHERE name IS NOT NULL;
+CREATE INDEX IF NOT EXISTS installs_owner ON installs (owner_id) WHERE owner_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS installs_e_words ON installs (e_words DESC) WHERE name IS NOT NULL;
 
 -- Words and minutes saved per local day, kept for good. A report replaces the days it carries,
 -- so re-sending a day, however old, never counts it twice. Days before the join window
@@ -43,6 +54,30 @@ CREATE TABLE IF NOT EXISTS daily (
 );
 
 CREATE INDEX IF NOT EXISTS daily_day ON daily (day);
+
+-- An entry's days with all of its Macs added together, capped at the per-day limits, so more
+-- Macs never count for more than one person could dictate. The board ranks from these.
+CREATE TABLE IF NOT EXISTS entry_daily (
+  entry_id      TEXT NOT NULL,
+  day           TEXT NOT NULL,
+  words         INTEGER NOT NULL DEFAULT 0,
+  minutes_saved REAL    NOT NULL DEFAULT 0,
+  PRIMARY KEY (entry_id, day)
+);
+
+CREATE INDEX IF NOT EXISTS entry_daily_day ON entry_daily (day);
+
+-- One-time codes for adding a Mac to an entry. Only a SHA-256 of the code is stored; used and
+-- expired codes are deleted after an hour.
+CREATE TABLE IF NOT EXISTS link_codes (
+  code_hash  TEXT PRIMARY KEY,
+  entry_id   TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  used_at    INTEGER
+);
+
+CREATE INDEX IF NOT EXISTS link_codes_entry ON link_codes (entry_id, created_at);
 
 -- Usage stats (owner only; only platform-wide totals are public) ----------
 

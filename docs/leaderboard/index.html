@@ -136,8 +136,9 @@
       <div class="controls">
         <div class="seg" id="ranges" role="group" aria-label="Time range">
           <button data-range="today" aria-pressed="false">Today</button>
-          <button data-range="week" aria-pressed="true">Week</button>
-          <button data-range="month" aria-pressed="false">Month</button>
+          <button data-range="week" aria-pressed="true">7 days</button>
+          <button data-range="month" aria-pressed="false">30 days</button>
+          <button data-range="year" aria-pressed="false">Year to date</button>
           <button data-range="all" aria-pressed="false">All time</button>
         </div>
         <div class="seg" id="sorts" role="group" aria-label="Rank by">
@@ -208,7 +209,7 @@ const API_BASE = 'https://api.psyflow.workers.dev';
   $('live').hidden = false;
   const base = API_BASE.replace(/\/+$/, '');
   const SHORT = new Set(['today', 'week']);
-  const RANGE_LABEL = { today: 'today', week: 'this week', month: 'this month', all: 'all time' };
+  const RANGE_LABEL = { today: 'today', week: 'over the last 7 days', month: 'over the last 30 days', year: 'this year to date', all: 'all time' };
   const SORT_LABEL = { words: 'words', wpm: 'speed', streak: 'streak', time: 'time saved' };
   let range = 'week';
   let sort = 'words';

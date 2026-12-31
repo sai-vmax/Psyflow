@@ -48,9 +48,13 @@ export const LIMITS = {
   boardSize: 100,
   // Installs that joined but never reported are dropped after this.
   unreportedTTLDays: 14,
+  // Other Macs can join an entry with a one-time code from a Mac already on it.
+  maxMacsPerEntry: 5,
+  linkCodeTTLSec: 600,
+  linkCodesPerHour: 5,
 };
 
-export const RANGES = ['today', 'week', 'month', 'all'];
+export const RANGES = ['today', 'week', 'month', 'year', 'all'];
 // Apple silicon chip, as UsageCounters.chip(fromBrand:) reports it: "M1".."M9" or "Apple",
 // and "" / "Pro" / "Max" / "Ultra".
 export const CHIP_FAMILY_RE = /^(M[1-9]|Apple)$/;
@@ -219,9 +223,9 @@ export function paidMonths(days) {
 export function validateBoardQuery(range, sort, chip = null, tier = null) {
   const r = range || 'week';
   const s = sort || 'words';
-  if (!RANGES.includes(r)) return fail('range must be today, week, month or all');
+  if (!RANGES.includes(r)) return fail('range must be today, week, month, year or all');
   if (!SORTS.includes(s)) return fail('sort must be words, wpm, streak or time');
-  if ((r === 'today' || r === 'week') && (s === 'wpm' || s === 'streak')) return fail('wpm and streak are only ranked for month and all');
+  if ((r === 'today' || r === 'week') && (s === 'wpm' || s === 'streak')) return fail('wpm and streak are only ranked for month, year and all');
   // Optional chip filter. tier=base means the plain chip ("M3", not "M3 Pro").
   if (chip && !CHIP_FAMILY_RE.test(chip)) return fail('chip must be M1..M9 or Apple');
   if (tier && !chip) return fail('tier needs chip');
@@ -234,6 +238,44 @@ export function keepFrom(createdDay, historyImport) {
   if (historyImport) return parseDay(LIMITS.earliestDay);
   const joined = parseDay(createdDay);
   return joined === null ? parseDay(LIMITS.earliestDay) : joined - LIMITS.joinWindowDays;
+}
+
+/**
+ * First day of a range ending on `anchor` (an entry's local date): the day itself, the last 7
+ * or 30 days, or January 1 of its year. Null for all time.
+ */
+export function rangeStart(range, anchor) {
+  const n = parseDay(anchor);
+  if (range === 'today') return anchor;
+  if (range === 'week') return dayString(n - 6);
+  if (range === 'month') return dayString(n - 29);
+  if (range === 'year') return `${anchor.slice(0, 4)}-01-01`;
+  return null;
+}
+
+/**
+ * Day streak across several Macs: consecutive days in `days` (a Set of day numbers) ending on
+ * `today`, or the day before when `today` has nothing yet.
+ */
+export function streakFromDays(days, today) {
+  let d = days.has(today) ? today : today - 1;
+  let n = 0;
+  while (days.has(d) && n < LIMITS.maxStreak) { n++; d--; }
+  return n;
+}
+
+// Link codes: 8 characters with no 0/O, 1/I/L look-alikes, shown as ABCD-EFGH.
+export const LINK_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+
+/** A typed code without case, spaces or dashes, or null if it can't be one. */
+export function normalizeLinkCode(raw) {
+  if (typeof raw !== 'string' || raw.length > 32) return null;
+  const c = raw.toUpperCase().replace(/[\s-]/g, '');
+  return new RegExp(`^[${LINK_ALPHABET}]{8}$`).test(c) ? c : null;
+}
+
+export function formatLinkCode(code) {
+  return `${code.slice(0, 4)}-${code.slice(4)}`;
 }
 
 /** "Top N%" for a 1-based rank out of total, never below 1. */

@@ -7,7 +7,7 @@
 import {
   LIMITS, BADGES, validateReport, validateBoardQuery, validateName, nameCandidates,
   isUUID, dayString, todayNumber, topPercent, keepFrom, withRanks, nameKey, weekStart, paidMonths,
-  scorecardBadge,
+  scorecardBadge, parseDay, rangeStart, streakFromDays, LINK_ALPHABET, normalizeLinkCode, formatLinkCode,
 } from './lib.mjs';
 import { validateUsage } from './usage-schema.mjs';
 import { summarize } from './admin-summary.mjs';
@@ -46,6 +46,12 @@ async function route(request, env, ctx) {
       if (method === 'GET') return me(url, env);
       if (method === 'DELETE') return leave(request, env);
       return notAllowed('GET, DELETE');
+    case '/v1/me/totals':
+      return method === 'GET' ? totals(url, env) : notAllowed('GET');
+    case '/v1/link/code':
+      return method === 'POST' ? linkCode(request, env) : notAllowed('POST');
+    case '/v1/link':
+      return method === 'POST' ? link(request, env) : notAllowed('POST');
     case '/v1/name':
       return method === 'POST' ? join(request, env) : notAllowed('POST');
     case '/v1/name/check':
@@ -94,7 +100,10 @@ async function join(request, env) {
 
   // Free names held by installs that joined but never reported.
   const cutoff = dayString(todayNumber(Date.now()) - LIMITS.unreportedTTLDays);
-  await env.DB.prepare('DELETE FROM installs WHERE reports = 0 AND banned = 0 AND created_day < ?1').bind(cutoff).run();
+  await env.DB.prepare(
+    `DELETE FROM installs WHERE reports = 0 AND banned = 0 AND owner_id IS NULL AND created_day < ?1
+       AND NOT EXISTS (SELECT 1 FROM installs m WHERE m.owner_id = installs.install_id)`
+  ).bind(cutoff).run();
 
   const r = await assignName(env, body.installId.toLowerCase(), body.displayName);
   if (r.ok) return json({ ok: true, displayName: r.name }, 200);
@@ -116,8 +125,9 @@ async function assignName(env, id, raw) {
   const v = validateName(raw);
   if (!v.ok) return { ok: false, status: 422, code: v.code, error: v.error };
 
-  const row = await env.DB.prepare('SELECT name, name_key, banned FROM installs WHERE install_id = ?1').bind(id).first();
+  const row = await env.DB.prepare('SELECT name, name_key, banned, owner_id FROM installs WHERE install_id = ?1').bind(id).first();
   if (row && row.banned) return { ok: false, status: 403, code: 'banned', error: 'this install is off the leaderboard' };
+  if (row && row.owner_id) return { ok: false, status: 409, code: 'linked', error: 'this Mac is on another entry' };
   if (row && row.name_key === v.key) return { ok: true, name: row.name };
   if (row && row.name_key) return { ok: false, status: 409, code: 'already_set', error: 'name already set' };
 
@@ -160,7 +170,7 @@ async function report(request, env) {
   const r = v.value;
   const nowSec = Math.floor(now / 1000);
 
-  const select = `SELECT banned, last_report_at, backfill_at, backfill_n, created_day, history_import
+  const select = `SELECT banned, last_report_at, backfill_at, backfill_n, created_day, history_import, owner_id
                   FROM installs WHERE install_id = ?1`;
   let row = await env.DB.prepare(select).bind(r.installId).first();
   if (!row) {
@@ -171,6 +181,15 @@ async function report(request, env) {
     row = await env.DB.prepare(select).bind(r.installId).first();
   }
   if (row.banned) return json({ error: 'this install is off the leaderboard', code: 'banned' }, 403);
+  // A Mac on someone's entry follows that entry's ban and history grant.
+  const entryId = row.owner_id || r.installId;
+  let historyImport = row.history_import;
+  if (row.owner_id) {
+    const owner = await env.DB.prepare('SELECT banned, history_import FROM installs WHERE install_id = ?1').bind(entryId).first();
+    if (!owner) return json({ error: 'not on the leaderboard', code: 'not_joined' }, 404);
+    if (owner.banned) return json({ error: 'this install is off the leaderboard', code: 'banned' }, 403);
+    historyImport = owner.history_import;
+  }
   // Backfill batches (the full history sent after joining) have their own allowance; anything
   // else is one report a minute. Either way days are replaced, never added twice.
   let backfillAt = row.backfill_at;
@@ -187,8 +206,9 @@ async function report(request, env) {
     return json({ error: 'one report a minute', retryAfter: wait }, 429, { 'retry-after': String(wait) });
   }
 
-  // Days before the join window don't count, unless the owner granted a history import.
-  const floor = keepFrom(row.created_day, row.history_import);
+  // Days before the join window don't count, unless the owner granted a history import. A Mac
+  // added to an entry gets its window from the day it was added.
+  const floor = keepFrom(row.created_day, historyImport);
   const kept = r.days.filter((d) => d.n >= floor);
 
   // Days replace what's stored, so the all-time totals move by the difference.
@@ -221,32 +241,248 @@ async function report(request, env) {
        last_report_at = CASE WHEN ?10 THEN last_report_at ELSE ?6 END,
        backfill_at = ?11,
        backfill_n = ?12,
-       history_complete = CASE WHEN ?13 AND history_import = 1 THEN 1 ELSE history_complete END,
+       history_complete = CASE WHEN ?13 AND ?14 = 1 THEN 1 ELSE history_complete END,
        chip_family = ?7,
        chip_tier = ?8
      WHERE install_id = ?1`
   ).bind(r.installId, delta, r.wpm, r.streak, r.localToday, nowSec,
     r.chip ? r.chip.family : null, r.chip ? r.chip.tier : null, minutesDelta,
-    r.backfill ? 1 : 0, backfillAt, backfillN, r.backfillComplete ? 1 : 0));
+    r.backfill ? 1 : 0, backfillAt, backfillN, r.backfillComplete ? 1 : 0, historyImport ? 1 : 0));
+  stmts.push(...entryStatements(env, entryId, kept.length ? kept[0].day : r.localToday,
+    kept.length ? kept[kept.length - 1].day : r.localToday));
   await env.DB.batch(stmts);
+  await refreshStreak(env, entryId);
 
   return json({ ok: true, accepted: { days: kept.length, dropped: r.days.length - kept.length, wpm: r.wpm, streak: r.streak } }, 200);
 }
 
 // Leaderboard: DELETE /v1/me  {installId}
+// Takes this Mac off the board. When other Macs share its entry they keep it: one of them takes
+// over the name, badge and history grant.
 
 async function leave(request, env) {
   const body = await readJson(request);
   if (body instanceof Response) return body;
   if (!body || !isUUID(body.installId)) return json({ error: 'installId must be a random UUID (v4)' }, 400);
   const id = body.installId.toLowerCase();
+  const row = await env.DB.prepare(
+    'SELECT name, name_key, badge, banned, owner_id, history_import FROM installs WHERE install_id = ?1'
+  ).bind(id).first();
+
+  if (row && row.owner_id && !row.banned) {
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM daily WHERE install_id = ?1').bind(id),
+      env.DB.prepare('DELETE FROM installs WHERE install_id = ?1').bind(id),
+      ...entryStatements(env, row.owner_id),
+    ]);
+    await refreshStreak(env, row.owner_id);
+    return json({ ok: true }, 200);
+  }
+
+  const heir = row && !row.banned ? await env.DB.prepare(
+    'SELECT install_id FROM installs WHERE owner_id = ?1 ORDER BY created_day, install_id LIMIT 1'
+  ).bind(id).first() : null;
+  if (heir) {
+    const h = heir.install_id;
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM daily WHERE install_id = ?1').bind(id),
+      env.DB.prepare('DELETE FROM entry_daily WHERE entry_id = ?1').bind(id),
+      env.DB.prepare('DELETE FROM link_codes WHERE entry_id = ?1').bind(id),
+      // Free the name first: it's unique.
+      env.DB.prepare('DELETE FROM installs WHERE install_id = ?1').bind(id),
+      env.DB.prepare('UPDATE installs SET owner_id = NULL, name = ?2, name_key = ?3, badge = ?4, history_import = ?5 WHERE install_id = ?1')
+        .bind(h, row.name, row.name_key, row.badge, row.history_import),
+      env.DB.prepare('UPDATE installs SET owner_id = ?1 WHERE owner_id = ?2').bind(h, id),
+      ...entryStatements(env, h),
+    ]);
+    await refreshStreak(env, h);
+    return json({ ok: true }, 200);
+  }
+
   // A banned install keeps its row, so leaving and rejoining with the same ID doesn't lift the ban.
   await env.DB.batch([
     env.DB.prepare('DELETE FROM daily WHERE install_id = ?1').bind(id),
+    env.DB.prepare('DELETE FROM entry_daily WHERE entry_id = ?1').bind(id),
+    env.DB.prepare('DELETE FROM link_codes WHERE entry_id = ?1').bind(id),
     env.DB.prepare('DELETE FROM installs WHERE install_id = ?1 AND banned = 0').bind(id),
-    env.DB.prepare('UPDATE installs SET total_words = 0, wpm = 0, streak = 0 WHERE install_id = ?1').bind(id),
+    env.DB.prepare(
+      'UPDATE installs SET total_words = 0, wpm = 0, streak = 0, e_words = 0, e_minutes = 0, e_wpm = 0, e_streak = 0 WHERE install_id = ?1'
+    ).bind(id),
   ]);
   return json({ ok: true }, 200);
+}
+
+// Entries: an entry is one named install plus any Macs added to it. Its combined figures live
+// on the named install's row (e_*) and in entry_daily, and are rebuilt after every change.
+
+/** Statements that rebuild an entry's combined days (all of them, or lo..hi) and its totals. */
+function entryStatements(env, entryId, lo = null, hi = null) {
+  const span = lo ? ' AND d.day >= ?2 AND d.day <= ?3' : '';
+  const insert = env.DB.prepare(
+    `INSERT INTO entry_daily (entry_id, day, words, minutes_saved)
+     SELECT ?1, d.day, MIN(SUM(d.words), ${LIMITS.maxWordsPerDay}), MIN(SUM(d.minutes_saved), ${LIMITS.maxMinutesPerDay})
+     FROM daily d JOIN installs i ON i.install_id = d.install_id
+     WHERE (i.install_id = ?1 OR i.owner_id = ?1)${span}
+     GROUP BY d.day
+     ON CONFLICT (entry_id, day) DO UPDATE SET words = excluded.words, minutes_saved = excluded.minutes_saved`
+  );
+  return [
+    ...(lo ? [] : [env.DB.prepare('DELETE FROM entry_daily WHERE entry_id = ?1').bind(entryId)]),
+    lo ? insert.bind(entryId, lo, hi) : insert.bind(entryId),
+    // Speed: each Mac's, weighted by how much was dictated on it.
+    env.DB.prepare(
+      `UPDATE installs SET
+         e_words = (SELECT COALESCE(SUM(words), 0) FROM entry_daily WHERE entry_id = ?1),
+         e_minutes = (SELECT COALESCE(SUM(minutes_saved), 0) FROM entry_daily WHERE entry_id = ?1),
+         e_today = (SELECT MAX(local_today) FROM installs m WHERE m.install_id = ?1 OR m.owner_id = ?1),
+         e_wpm = COALESCE((SELECT CAST(ROUND(SUM(m.wpm * MAX(m.total_words, 1)) * 1.0 / SUM(MAX(m.total_words, 1))) AS INTEGER)
+                           FROM installs m WHERE (m.install_id = ?1 OR m.owner_id = ?1) AND m.wpm > 0), 0)
+       WHERE install_id = ?1`
+    ).bind(entryId),
+  ];
+}
+
+/**
+ * The entry's day streak. One Mac: the streak it reports, which counts its whole history. Several:
+ * any day any of them dictated, from the combined days plus each Mac's own streak run.
+ */
+async function refreshStreak(env, entryId) {
+  const { results: macs } = await env.DB.prepare(
+    `SELECT i.streak, i.local_today, COALESCE(d.words, 0) AS today_words FROM installs i
+     LEFT JOIN daily d ON d.install_id = i.install_id AND d.day = i.local_today
+     WHERE i.install_id = ?1 OR i.owner_id = ?1`
+  ).bind(entryId).all();
+  let streak = 0;
+  if (macs.length === 1) {
+    streak = macs[0].streak;
+  } else if (macs.length > 1) {
+    const today = macs.reduce((a, m) => (m.local_today && m.local_today > a ? m.local_today : a), '');
+    if (today) {
+      const { results } = await env.DB.prepare(
+        'SELECT day FROM entry_daily WHERE entry_id = ?1 AND words > 0 AND day <= ?2 ORDER BY day DESC LIMIT ?3'
+      ).bind(entryId, today, LIMITS.maxStreak + 1).all();
+      const days = new Set(results.map((r) => parseDay(r.day)));
+      for (const m of macs) {
+        if (!m.local_today || !m.streak) continue;
+        // A Mac's streak ends on its last day, or the day before when that day has no words yet.
+        const end = parseDay(m.local_today) - (m.today_words > 0 ? 0 : 1);
+        for (let k = 0; k < Math.min(m.streak, LIMITS.maxStreak); k++) days.add(end - k);
+      }
+      streak = streakFromDays(days, parseDay(today));
+    }
+  }
+  await env.DB.prepare('UPDATE installs SET e_streak = ?2 WHERE install_id = ?1')
+    .bind(entryId, Math.min(streak, LIMITS.maxStreak)).run();
+}
+
+/** This install's row and its entry's row, or the error reply. */
+async function entryOf(env, id) {
+  const row = await env.DB.prepare('SELECT * FROM installs WHERE install_id = ?1').bind(id).first();
+  const notJoined = { error: json({ error: 'not on the leaderboard', code: 'not_joined' }, 404) };
+  if (!row) return notJoined;
+  const entry = row.owner_id ? await env.DB.prepare('SELECT * FROM installs WHERE install_id = ?1').bind(row.owner_id).first() : row;
+  if (!entry) return notJoined;
+  if (row.banned || entry.banned) return { error: json({ error: 'this install is off the leaderboard', code: 'banned' }, 403) };
+  return { row, entry, entryId: entry.install_id };
+}
+
+async function macCount(env, entryId) {
+  return (await env.DB.prepare('SELECT COUNT(*) AS n FROM installs WHERE install_id = ?1 OR owner_id = ?1').bind(entryId).first()).n;
+}
+
+async function sha256Hex(text) {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function newLinkCode() {
+  const out = [];
+  const buf = new Uint8Array(16);
+  const limit = 256 - (256 % LINK_ALPHABET.length); // no modulo bias
+  while (out.length < 8) {
+    crypto.getRandomValues(buf);
+    for (const b of buf) if (b < limit && out.length < 8) out.push(LINK_ALPHABET[b % LINK_ALPHABET.length]);
+  }
+  return out.join('');
+}
+
+// POST /v1/link/code  {installId}: a one-time code for adding another Mac to this entry.
+async function linkCode(request, env) {
+  const body = await readJson(request);
+  if (body instanceof Response) return body;
+  if (!body || !isUUID(body.installId)) return json({ error: 'installId must be a random UUID (v4)' }, 400);
+  const e = await entryOf(env, body.installId.toLowerCase());
+  if (e.error) return e.error;
+  if (!e.entry.name) return json({ error: 'this entry is off the board', code: 'removed' }, 403);
+  if (await macCount(env, e.entryId) >= LIMITS.maxMacsPerEntry) {
+    return json({ error: `an entry can have ${LIMITS.maxMacsPerEntry} Macs`, code: 'full' }, 409);
+  }
+  const nowSec = Math.floor(Date.now() / 1000);
+  const recent = await env.DB.prepare('SELECT COUNT(*) AS n, MIN(created_at) AS first FROM link_codes WHERE entry_id = ?1 AND created_at > ?2')
+    .bind(e.entryId, nowSec - 3600).first();
+  if (recent.n >= LIMITS.linkCodesPerHour) {
+    const wait = Math.max(1, recent.first + 3600 - nowSec);
+    return json({ error: 'too many codes this hour', retryAfter: wait }, 429, { 'retry-after': String(wait) });
+  }
+  const code = newLinkCode();
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM link_codes WHERE created_at <= ?1').bind(nowSec - 3600),
+    env.DB.prepare('INSERT INTO link_codes (code_hash, entry_id, created_at, expires_at) VALUES (?1, ?2, ?3, ?4)')
+      .bind(await sha256Hex(code), e.entryId, nowSec, nowSec + LIMITS.linkCodeTTLSec),
+  ]);
+  return json({ code: formatLinkCode(code), expiresIn: LIMITS.linkCodeTTLSec }, 200);
+}
+
+// POST /v1/link  {installId, code}: adds this Mac to the entry the code came from. A Mac that
+// was on the board under its own name gives that name up.
+async function link(request, env) {
+  const body = await readJson(request);
+  if (body instanceof Response) return body;
+  if (!body || !isUUID(body.installId)) return json({ error: 'installId must be a random UUID (v4)' }, 400);
+  const code = normalizeLinkCode(body.code);
+  const badCode = () => json({ error: "that code didn't work", code: 'bad_code' }, 404);
+  if (!code) return badCode();
+  const id = body.installId.toLowerCase();
+  const nowSec = Math.floor(Date.now() / 1000);
+  const claim = await env.DB.prepare(
+    'UPDATE link_codes SET used_at = ?2 WHERE code_hash = ?1 AND used_at IS NULL AND expires_at > ?2 RETURNING entry_id'
+  ).bind(await sha256Hex(code), nowSec).first();
+  if (!claim) return badCode();
+  const entryId = claim.entry_id;
+  const entry = await env.DB.prepare('SELECT name, banned FROM installs WHERE install_id = ?1').bind(entryId).first();
+  if (!entry || entry.banned || !entry.name) return badCode();
+
+  const reply = async () => json({ ok: true, displayName: entry.name, macs: await macCount(env, entryId) }, 200);
+  if (id === entryId) return reply();
+  const row = await env.DB.prepare('SELECT banned, owner_id FROM installs WHERE install_id = ?1').bind(id).first();
+  if (row && row.banned) return json({ error: 'this install is off the leaderboard', code: 'banned' }, 403);
+  if (row && row.owner_id === entryId) return reply();
+  if (row && await env.DB.prepare('SELECT 1 AS x FROM installs WHERE owner_id = ?1').bind(id).first()) {
+    return json({ error: "other Macs are on this Mac's entry", code: 'has_macs' }, 409);
+  }
+  if (await macCount(env, entryId) >= LIMITS.maxMacsPerEntry) {
+    return json({ error: `an entry can have ${LIMITS.maxMacsPerEntry} Macs`, code: 'full' }, 409);
+  }
+
+  const stmts = [];
+  const previous = row ? row.owner_id : null;
+  if (row) {
+    stmts.push(
+      env.DB.prepare('UPDATE installs SET owner_id = ?2, name = NULL, name_key = NULL, badge = NULL WHERE install_id = ?1').bind(id, entryId),
+      env.DB.prepare('DELETE FROM entry_daily WHERE entry_id = ?1').bind(id),
+      env.DB.prepare('DELETE FROM link_codes WHERE entry_id = ?1').bind(id),
+      env.DB.prepare('UPDATE installs SET e_words = 0, e_minutes = 0, e_wpm = 0, e_streak = 0 WHERE install_id = ?1').bind(id),
+    );
+  } else {
+    stmts.push(env.DB.prepare('INSERT INTO installs (install_id, owner_id, created_day) VALUES (?1, ?2, ?3)')
+      .bind(id, entryId, dayString(todayNumber(Date.now()))));
+  }
+  stmts.push(...entryStatements(env, entryId));
+  if (previous) stmts.push(...entryStatements(env, previous));
+  await env.DB.batch(stmts);
+  await refreshStreak(env, entryId);
+  if (previous) await refreshStreak(env, previous);
+  return reply();
 }
 
 // Leaderboard: board queries
@@ -254,14 +490,16 @@ async function leave(request, env) {
 const SORT_COLUMN = { words: 'words', wpm: 'wpm', streak: 'streak', time: 'minutes' };
 
 /**
- * The ranked set for a board as a CTE, with its bind values. With a chip filter only installs
- * showing that chip are in it, so ranks are within the filter.
+ * The ranked set for a board as a CTE, with its bind values: one row per entry, all of its Macs
+ * added together. With a chip filter only entries showing that chip are in it, so ranks are
+ * within the filter.
  */
 function boardSource(q, today) {
-  // A streak counts only if the app reported it today or yesterday (its local dates).
+  // A streak counts only if the entry reported it today or yesterday (its local dates).
   const binds = [dayString(today - 1)];
-  const streak = 'CASE WHEN i.local_today >= ?1 THEN i.streak ELSE 0 END';
-  const cols = `i.install_id, i.name, i.wpm AS wpm, ${streak} AS streak, i.chip_family, i.chip_tier, i.badge`;
+  const streak = 'CASE WHEN i.e_today >= ?1 THEN i.e_streak ELSE 0 END';
+  const cols = `i.install_id, i.name, i.e_wpm AS wpm, ${streak} AS streak, i.chip_family, i.chip_tier, i.badge`;
+  const named = 'i.name IS NOT NULL AND i.owner_id IS NULL';
   let filter = '';
   if (q.chip) {
     binds.push(q.chip);
@@ -273,30 +511,31 @@ function boardSource(q, today) {
   }
   if (q.range === 'all') {
     return {
-      sql: `SELECT ${cols}, i.total_words AS words, i.total_minutes AS minutes FROM installs i
-            WHERE i.name IS NOT NULL AND i.total_words > 0${filter}`,
+      sql: `SELECT ${cols}, i.e_words AS words, i.e_minutes AS minutes FROM installs i
+            WHERE ${named} AND i.e_words > 0${filter}`,
       binds,
     };
   }
   if (q.range === 'today') {
     return {
       sql: `SELECT ${cols}, d.words AS words, d.minutes_saved AS minutes
-            FROM installs i JOIN daily d ON d.install_id = i.install_id AND d.day = i.local_today
-            WHERE i.name IS NOT NULL AND i.local_today >= ?1 AND d.words > 0${filter}`,
+            FROM installs i JOIN entry_daily d ON d.entry_id = i.install_id AND d.day = i.e_today
+            WHERE ${named} AND i.e_today >= ?1 AND d.words > 0${filter}`,
       binds,
     };
   }
-  // Last 7 or 30 days of each install's own calendar, ending on the local date it last
-  // reported (when that's within a day of the server's UTC date), so the window doesn't lose
-  // a day in the evening west of UTC or gain one east of it.
-  const span = q.range === 'week' ? 6 : 29;
+  // Last 7 or 30 days, or the year to date, of each entry's own calendar, ending on the local
+  // date it last reported (when that's within a day of the server's UTC date), so the window
+  // doesn't lose a day in the evening west of UTC or gain one east of it.
+  const span = q.range === 'week' ? 6 : q.range === 'month' ? 29 : 366;
   binds.push(dayString(today - span - 1), dayString(today + 1), dayString(today));
   const [lo, hi, now] = [binds.length - 2, binds.length - 1, binds.length];
-  const anchor = `CASE WHEN i.local_today BETWEEN ?1 AND ?${hi} THEN i.local_today ELSE ?${now} END`;
+  const anchor = `CASE WHEN i.e_today BETWEEN ?1 AND ?${hi} THEN i.e_today ELSE ?${now} END`;
+  const start = q.range === 'year' ? `substr(${anchor}, 1, 4) || '-01-01'` : `date(${anchor}, '-${span} days')`;
   return {
     sql: `SELECT ${cols}, SUM(d.words) AS words, SUM(d.minutes_saved) AS minutes
-          FROM daily d JOIN installs i ON i.install_id = d.install_id
-          WHERE i.name IS NOT NULL AND d.day >= ?${lo} AND d.day >= date(${anchor}, '-${span} days')${filter}
+          FROM entry_daily d JOIN installs i ON i.install_id = d.entry_id
+          WHERE ${named} AND d.day >= ?${lo} AND d.day >= ${start}${filter}
           GROUP BY i.install_id HAVING SUM(d.words) > 0`,
     binds,
   };
@@ -319,7 +558,7 @@ async function board(env, q) {
     // Chips anyone on the board shows, for the filter menu.
     env.DB.prepare(
       `SELECT DISTINCT chip_family AS family, chip_tier AS tier FROM installs
-       WHERE name IS NOT NULL AND chip_family IS NOT NULL AND total_words > 0`
+       WHERE name IS NOT NULL AND owner_id IS NULL AND chip_family IS NOT NULL AND e_words > 0`
     ).all(),
   ]);
   const families = new Map();
@@ -367,30 +606,29 @@ function round1(x) {
   return Math.round((x || 0) * 10) / 10;
 }
 
-// Leaderboard: GET /v1/me?installId=...&range=...&sort=...
+// Leaderboard: GET /v1/me?installId=...&range=...&sort=...  The entry's rank, from any of its Macs.
 
 async function me(url, env) {
   const id = url.searchParams.get('installId');
   if (!isUUID(id)) return json({ error: 'installId must be a random UUID (v4)' }, 400);
   const q = boardQuery(url);
   if (!q.ok) return json({ error: q.error }, 400);
-  const installId = id.toLowerCase();
+  const e = await entryOf(env, id.toLowerCase());
+  if (e.error) return e.error;
+  const { row, entry, entryId } = e;
 
-  const row = await env.DB.prepare(
-    'SELECT name, banned, chip_family, chip_tier, badge, history_import, history_complete FROM installs WHERE install_id = ?1'
-  ).bind(installId).first();
-  if (!row) return json({ error: 'not on the leaderboard', code: 'not_joined' }, 404);
-  if (row.banned) return json({ error: 'this install is off the leaderboard', code: 'banned' }, 403);
-
-  const mine = await rankOf(env, q, installId);
-  const speed = await rankOf(env, { range: 'all', sort: 'wpm' }, installId);
+  const mine = await rankOf(env, q, entryId);
+  const speed = await rankOf(env, { range: 'all', sort: 'wpm' }, entryId);
   return json({
-    name: row.name,
-    chip: chipOf(row),
-    ...(row.badge ? { badge: row.badge } : {}),
+    name: entry.name,
+    chip: chipOf(entry),
+    ...(entry.badge ? { badge: entry.badge } : {}),
     // The app re-sends its full history when import is granted and not yet complete.
-    historyImport: row.history_import === 1,
+    historyImport: entry.history_import === 1,
     historyComplete: row.history_complete === 1,
+    // Whether this Mac was added to someone's entry, and how many Macs the entry has.
+    linked: !!row.owner_id,
+    macs: await macCount(env, entryId),
     range: q.range,
     sort: q.sort,
     rank: mine.rank,
@@ -401,6 +639,35 @@ async function me(url, env) {
     streak: mine.streak,
     wpmTopPercent: topPercent(speed.rank, speed.total),
   }, 200);
+}
+
+// GET /v1/me/totals?installId=...  The entry's words and time saved for every range, all of its
+// Macs together, for the app's Activity page.
+
+async function totals(url, env) {
+  const id = url.searchParams.get('installId');
+  if (!isUUID(id)) return json({ error: 'installId must be a random UUID (v4)' }, 400);
+  const e = await entryOf(env, id.toLowerCase());
+  if (e.error) return e.error;
+  const { entry, entryId } = e;
+  const today = todayNumber(Date.now());
+  const local = entry.e_today ? parseDay(entry.e_today) : null;
+  const anchor = local !== null && local >= today - 1 && local <= today + 1 ? entry.e_today : dayString(today);
+  const ranges = ['today', 'week', 'month', 'year'];
+  const sums = ranges.map((r, k) =>
+    `COALESCE(SUM(CASE WHEN day >= ?${k + 2} THEN words END), 0) AS w_${r},
+     COALESCE(SUM(CASE WHEN day >= ?${k + 2} THEN minutes_saved END), 0) AS m_${r}`).join(',\n');
+  const row = await env.DB.prepare(
+    `SELECT ${sums}, COALESCE(SUM(words), 0) AS w_all, COALESCE(SUM(minutes_saved), 0) AS m_all
+     FROM entry_daily WHERE entry_id = ?1`
+  ).bind(entryId, ...ranges.map((r) => rangeStart(r, anchor))).first();
+  const out = {
+    macs: await macCount(env, entryId),
+    wpm: entry.e_wpm,
+    streak: entry.e_today && entry.e_today >= dayString(today - 1) ? entry.e_streak : 0,
+  };
+  for (const r of [...ranges, 'all']) out[r] = { words: row[`w_${r}`], minutesSaved: round1(row[`m_${r}`]) };
+  return json(out, 200);
 }
 
 // Usage stats: POST /v1/usage, DELETE /v1/usage
@@ -619,24 +886,34 @@ async function moderate(request, env) {
 
   if (body.action === 'history') {
     if (typeof body.allow !== 'boolean') return adminJson({ error: 'allow must be true or false' }, 400);
-    const stmts = [env.DB.prepare('UPDATE installs SET history_import = ?2, history_complete = 0 WHERE install_id = ?1')
-      .bind(id, body.allow ? 1 : 0)];
+    // The grant belongs to the entry and covers every Mac on it.
+    const owner = await env.DB.prepare('SELECT owner_id FROM installs WHERE install_id = ?1').bind(id).first();
+    const entryId = (owner && owner.owner_id) || id;
+    const stmts = [
+      env.DB.prepare('UPDATE installs SET history_import = ?2 WHERE install_id = ?1').bind(entryId, body.allow ? 1 : 0),
+      env.DB.prepare('UPDATE installs SET history_complete = 0 WHERE install_id = ?1 OR owner_id = ?1').bind(entryId),
+    ];
     if (!body.allow) {
-      // Take back the days before the join window and their share of the totals.
-      const inst = await env.DB.prepare('SELECT created_day FROM installs WHERE install_id = ?1').bind(id).first();
-      const cut = dayString(keepFrom(inst.created_day, false));
-      const old = await env.DB.prepare(
-        'SELECT COALESCE(SUM(words), 0) AS w, COALESCE(SUM(minutes_saved), 0) AS m FROM daily WHERE install_id = ?1 AND day < ?2'
-      ).bind(id, cut).first();
-      stmts.push(
-        env.DB.prepare('UPDATE installs SET total_words = MAX(0, total_words - ?2), total_minutes = MAX(0, total_minutes - ?3) WHERE install_id = ?1')
-          .bind(id, old.w, old.m),
-        env.DB.prepare('DELETE FROM daily WHERE install_id = ?1 AND day < ?2').bind(id, cut),
-      );
+      // Take back each Mac's days before its join window and their share of its totals.
+      const { results: macs } = await env.DB
+        .prepare('SELECT install_id, created_day FROM installs WHERE install_id = ?1 OR owner_id = ?1').bind(entryId).all();
+      for (const m of macs) {
+        const cut = dayString(keepFrom(m.created_day, false));
+        const old = await env.DB.prepare(
+          'SELECT COALESCE(SUM(words), 0) AS w, COALESCE(SUM(minutes_saved), 0) AS m FROM daily WHERE install_id = ?1 AND day < ?2'
+        ).bind(m.install_id, cut).first();
+        stmts.push(
+          env.DB.prepare('UPDATE installs SET total_words = MAX(0, total_words - ?2), total_minutes = MAX(0, total_minutes - ?3) WHERE install_id = ?1')
+            .bind(m.install_id, old.w, old.m),
+          env.DB.prepare('DELETE FROM daily WHERE install_id = ?1 AND day < ?2').bind(m.install_id, cut),
+        );
+      }
+      stmts.push(...entryStatements(env, entryId));
     }
     await env.DB.batch(stmts);
+    if (!body.allow) await refreshStreak(env, entryId);
     memo.clear();
-    return adminJson({ ok: true, installId: id, historyImport: body.allow }, 200);
+    return adminJson({ ok: true, installId: entryId, historyImport: body.allow }, 200);
   }
 
   if (body.action === 'badge') {
