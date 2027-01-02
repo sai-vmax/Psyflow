@@ -3,6 +3,12 @@
 Each release has a `## [X.Y.Z]` section. The release workflow copies the section for the tagged
 version into the GitHub release and the in-app update window, so write it for users.
 
+## [1.0.10]
+
+- The Leaderboard page's ⋯ menu (Add Another Mac, Show my chip, Leave) could end up outside a
+  normal-size window, so it couldn't be clicked. In a narrow window the controls now wrap onto
+  two rows.
+
 ## [1.0.9]
 
 - Year to date on the Activity page and the leaderboard: words and time saved since
