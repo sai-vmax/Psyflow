@@ -495,7 +495,7 @@ mic, or an order of preference, in Settings.
 **Does it work in every app?**
 It types into any app that accepts keyboard input, including browsers, chat apps,
 editors and terminals. In remote-desktop windows it copies the text to the
-clipboard for you to paste.
+clipboard for you to paste. In Moonlight it pastes for you.
 
 **Can I switch from another dictation app?**
 Yes. Setup offers it, or use Import on the Dictionary page. It brings in your

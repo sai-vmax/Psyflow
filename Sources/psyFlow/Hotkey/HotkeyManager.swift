@@ -118,7 +118,8 @@ final class HotkeyManager {
             DispatchQueue.main.async { self.onCancel?() }
             return
         }
-        guard type == .flagsChanged else { return }
+        guard type == .flagsChanged,
+              event.getIntegerValueField(.eventSourceUserData) != TextInserter.syntheticEventTag else { return }
         let kc = event.getIntegerValueField(.keyboardEventKeycode)
         let raw = event.flags.rawValue
         if debugKeys { Log.info("flagsChanged kc=\(kc) raw=0x\(String(raw, radix: 16))") }
