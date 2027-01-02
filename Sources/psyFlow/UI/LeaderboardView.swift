@@ -151,25 +151,53 @@ struct LeaderboardView: View {
         }
     }
 
+    /// One row when the pane is wide enough, otherwise two, so the ⋯ menu never ends up outside
+    /// the window.
     private var header: some View {
-        HStack(spacing: 12) {
-            Picker("Time range", selection: $range) {
-                ForEach(LeaderboardRange.allCases) { Text($0.shortLabel).tag($0) }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                rangePicker
+                sortPicker
+                chipMenu
+                Spacer(minLength: 12)
+                moreMenu
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 12) {
+                    rangePicker
+                    Spacer(minLength: 12)
+                    moreMenu
+                }
+                HStack(spacing: 12) {
+                    sortPicker
+                    chipMenu
+                    Spacer(minLength: 0)
+                }
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 12)
+        .onChange(of: range) { _, new in
+            if !new.sorts.contains(sort) { sort = .words }
+        }
+    }
+
+    private var rangePicker: some View {
+        Picker("Time range", selection: $range) {
+            ForEach(LeaderboardRange.allCases) { Text($0.shortLabel).tag($0) }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .fixedSize()
+        .help("Today, the last 7 or 30 days, year to date, or all time")
+    }
+
+    private var sortPicker: some View {
+        SortSegments(selection: $sort, enabled: Set(range.sorts))
             .fixedSize()
-            .onChange(of: range) { _, new in
-                if !new.sorts.contains(sort) { sort = .words }
-            }
+    }
 
-            SortSegments(selection: $sort, enabled: Set(range.sorts))
-                .fixedSize()
-
-            chipMenu
-
-            Spacer()
-
+    private var moreMenu: some View {
             Menu {
                 Toggle("Show my chip", isOn: Binding(get: { client.showChip },
                                                      set: { on in Task { await client.setShowChip(on) } }))
@@ -185,9 +213,6 @@ struct LeaderboardView: View {
             .menuIndicator(.hidden)
             .fixedSize()
             .help("More")
-        }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 12)
     }
 
     /// "All Macs", then each chip family on the board; families with several tiers get a submenu.
