@@ -65,7 +65,9 @@ cp "$ROOT/Resources/AppIcon.icns" "$RES_DIR/" 2>/dev/null || true
     cat "$f"
   done
 } > "$RES_DIR/THIRD-PARTY-NOTICES.txt"
-# Record start/stop cues, loaded from Resources/sounds; synthesized if absent.
+# Record start/stop cues: Resources/cues ships (made by scripts/make_cues.py). Resources/sounds is
+# an optional local override that's never committed.
+if [ -d "$ROOT/Resources/cues" ]; then cp -R "$ROOT/Resources/cues" "$RES_DIR/cues"; fi
 if [ -d "$ROOT/Resources/sounds" ]; then cp -R "$ROOT/Resources/sounds" "$RES_DIR/sounds"; fi
 
 echo "› codesign"

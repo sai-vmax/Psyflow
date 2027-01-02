@@ -17,7 +17,8 @@ Sources/psyFlow/
 Tests/psyFlowTests/   unit tests
 modes/                built-in modes (JSON)
 community/worker/     optional Cloudflare Worker for community stats
-scripts/              build_app.sh (assemble + sign the .app), make_icon.sh
+scripts/              build_app.sh (assemble + sign the .app), make_icon.sh, make_cues.py (start/stop sounds,
+                      synthesized; `python3 scripts/make_cues.py tap Resources/cues`)
 design/               banner and icon sources
 ```
 

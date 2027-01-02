@@ -19,6 +19,8 @@ Resources/sounds/
 *.gguf
 *.mlmodelc/
 *.wav
+# Psyflow's own start/stop cues, made by scripts/make_cues.py
+!Resources/cues/*.wav
 *.aiff
 *.caf
 recordings/

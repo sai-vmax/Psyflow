@@ -43,12 +43,19 @@ final class SoundEffects {
         return p
     }
 
-    /// Prefer the bundled WAV; otherwise synthesize a tone with the same character.
+    /// Where a cue's WAV can come from, first match wins: your own file in the support folder's
+    /// sounds/, a local build's Resources/sounds, then the cues that ship with the app.
+    static func candidates(for cue: String, supportDir: URL = ModeStore.supportDir,
+                           resources: URL? = Bundle.main.resourceURL) -> [URL] {
+        [supportDir.appendingPathComponent("sounds/\(cue).wav"),
+         resources?.appendingPathComponent("sounds/\(cue).wav"),
+         resources?.appendingPathComponent("cues/\(cue).wav")].compactMap { $0 }
+    }
+
+    /// The first WAV that loads; otherwise a synthesized tone (a bare binary has no Resources).
     private func makePlayer(for cue: String) -> AVAudioPlayer? {
-        if let url = Bundle.main.resourceURL?.appendingPathComponent("sounds/\(cue).wav"),
-           FileManager.default.fileExists(atPath: url.path),
-           let p = try? AVAudioPlayer(contentsOf: url) {
-            return p
+        for url in Self.candidates(for: cue) where FileManager.default.fileExists(atPath: url.path) {
+            if let p = try? AVAudioPlayer(contentsOf: url) { return p }
         }
         return try? AVAudioPlayer(data: Self.synth(cue))
     }

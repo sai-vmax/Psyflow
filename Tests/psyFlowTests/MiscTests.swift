@@ -1,4 +1,5 @@
 import XCTest
+import AVFoundation
 @testable import psyFlow
 
 final class VADTests: XCTestCase {
@@ -418,6 +419,23 @@ final class SpokenAddressGuardTests: XCTestCase {
         XCTAssertFalse(LlamaCppCleanup.altersExactTokens(source: "visit example dot com", output: "Visit example.com."))
         XCTAssertFalse(LlamaCppCleanup.altersExactTokens(source: "email jo at acme dot io", output: "Email jo@acme.io."))
         XCTAssertTrue(LlamaCppCleanup.altersExactTokens(source: "visit example dot com", output: "Visit example.org."))
+    }
+}
+
+final class SoundCueTests: XCTestCase {
+    func testYourOwnSoundsWinThenLocalThenShipped() {
+        let support = URL(fileURLWithPath: "/tmp/support"), res = URL(fileURLWithPath: "/tmp/App/Resources")
+        XCTAssertEqual(SoundEffects.candidates(for: "record-start", supportDir: support, resources: res).map(\.path),
+                       ["/tmp/support/sounds/record-start.wav", "/tmp/App/Resources/sounds/record-start.wav",
+                        "/tmp/App/Resources/cues/record-start.wav"])
+    }
+
+    func testShippedCuesAreInTheRepo() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        for cue in ["record-start", "record-stop"] {
+            let url = root.appendingPathComponent("Resources/cues/\(cue).wav")
+            XCTAssertNoThrow(try AVAudioPlayer(contentsOf: url), cue)
+        }
     }
 }
 
